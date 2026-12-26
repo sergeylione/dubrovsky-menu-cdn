@@ -1,0 +1,2205 @@
+/* Tilda kit runtime: one page /menu, hash routes, kit or Tilda file URLs. */
+const BASE = "/menu";
+const DUB_TILDA = window.DUB_MENU_TILDA !== false;
+
+function dubBase() {
+  return String(window.DUB_MENU_BASE || "").replace(/\/$/, "");
+}
+
+function dubFile(rel) {
+  const map = window.DUB_TILDA_FILES || {};
+  if (map[rel]) return map[rel];
+  const base = dubBase();
+  return (base ? base + "/" : "") + rel;
+}
+
+function dubAsset(path) {
+  if (!path) return "";
+  if (/^(https?:|data:|blob:)/i.test(path)) return path;
+  let rel = String(path);
+  if (rel.startsWith("/__cursor/assets/menu/")) rel = "assets/" + rel.slice("/__cursor/assets/menu/".length);
+  else if (rel.startsWith("/menu/")) rel = rel.slice("/menu/".length);
+  else if (rel.startsWith("/brand/")) rel = "brand/" + rel.slice("/brand/".length);
+  else if (rel.startsWith("/")) rel = rel.slice(1);
+  return dubFile(rel);
+}
+
+function remapAssets(value) {
+  if (Array.isArray(value)) return value.map(remapAssets);
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = remapAssets(v);
+    return out;
+  }
+  if (typeof value === "string" && (value.startsWith("assets/") || value.startsWith("/menu/") || value.startsWith("/__cursor/") || value.startsWith("/brand/"))) {
+    return dubAsset(value);
+  }
+  return value;
+}
+
+function routeState() {
+  if (DUB_TILDA) {
+    const raw = (location.hash || "#/").replace(/^#/, "") || "/";
+    const qIndex = raw.indexOf("?");
+    const path = (qIndex >= 0 ? raw.slice(0, qIndex) : raw) || "/";
+    const query = qIndex >= 0 ? raw.slice(qIndex + 1) : "";
+    return { path: path.startsWith("/") ? path : "/" + path, query };
+  }
+  return { path: location.pathname.replace(/\/+$/, "") || "/", query: location.search.replace(/^\?/, "") };
+}
+
+function menuUrl(path) {
+  const clean = String(path || "/");
+  if (!DUB_TILDA) return clean;
+  if (clean.startsWith("#")) return clean;
+  if (clean.startsWith("/menu")) {
+    const rest = clean.slice(5) || "/";
+    return "#" + (rest.startsWith("/") ? rest : "/" + rest);
+  }
+  return clean;
+}
+
+function currentHref() {
+  return DUB_TILDA ? (location.hash || "#/") : `${location.pathname}${location.search}`;
+}
+
+function pushMenuUrl(url) {
+  const next = menuUrl(url);
+  if (DUB_TILDA) {
+    if (location.hash !== next) location.hash = next;
+    else history.replaceState({}, "", location.pathname + location.search + next);
+    return;
+  }
+  history.pushState({}, "", next);
+}
+
+function replaceMenuUrl(url) {
+  const next = menuUrl(url);
+  if (DUB_TILDA) {
+    history.replaceState({}, "", location.pathname + location.search + next);
+    return;
+  }
+  history.replaceState({}, "", next);
+}
+
+
+const ICONS = {
+  list: `<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="5" height="5.33333" rx="2.5" fill="currentColor"></rect><rect x="10" y="4.16675" width="15" height="3" rx="1" fill="currentColor"></rect><rect x="3" y="11.3333" width="5" height="5.33333" rx="2.5" fill="currentColor"></rect><rect x="10" y="12.5" width="15" height="3" rx="1" fill="currentColor"></rect><rect x="3" y="19.6667" width="5" height="5.33333" rx="2.5" fill="currentColor"></rect><rect x="10" y="20.8335" width="15" height="3" rx="1" fill="currentColor"></rect></svg>`,
+  grid: `<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"></rect><rect x="15" y="3" width="10" height="10" rx="2" fill="currentColor"></rect><rect x="3" y="15" width="10" height="10" rx="2" fill="currentColor"></rect><rect x="15" y="15" width="10" height="10" rx="2" fill="currentColor"></rect></svg>`,
+  arrow: `<svg width="100%" height="100%" viewBox="0 0 15 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.25 5.366L7.434 1.55L8.442 0.559999L14.04 6.158L8.442 11.756L7.434 10.748L11.25 6.95H0.702V5.366H11.25Z" fill="currentColor"></path></svg>`,
+  prev: `<svg width="11" height="24" viewBox="0 0 16 27" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14.0952 1.5L2.66664 13.5L14.0952 25.5" stroke="currentColor" stroke-width="3"></path></svg>`,
+  next: `<svg width="11" height="24" viewBox="0 0 16 27" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.90479 25.5L13.3334 13.5L1.90479 1.5" stroke="currentColor" stroke-width="3"></path></svg>`,
+  back: `<svg width="100%" height="100%" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.45003 5.84988L5.41803 8.81788L4.63403 9.58788L0.280029 5.23388L4.63403 0.879883L5.41803 1.66388L2.45003 4.61788H10.654V5.84988H2.45003Z" fill="currentColor"></path></svg>`,
+  leaf: `<svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 23.9552V18.0907C11.0239 18.1035 8.26339 17.9123 6.16963 15.4828C4.06927 13.0911 4.11198 10.135 4.14554 9.4185L4.18216 8.6368H4.91538L4.95418 8.63676C5.64842 8.6358 8.35868 8.63206 10.5555 10.796C11.7917 12.0075 12.4096 13.4501 12.7143 14.6782C13.0393 13.4501 13.6984 12.0075 15.0171 10.796C17.3603 8.63206 20.2512 8.6358 20.9918 8.63676L21.0332 8.6368H21.8153L21.8543 9.41849C21.8901 10.1348 21.9356 13.0892 19.6974 15.4805C17.7837 17.5918 15.3128 18.014 14 18.0804V23.9552C19.6065 23.4499 24 18.738 24 13C24 6.92487 19.0751 2 13 2C6.92487 2 2 6.92487 2 13C2 18.738 6.3935 23.4499 12 23.9552ZM26 13C26 20.1797 20.1797 26 13 26C5.8203 26 0 20.1797 0 13C0 5.8203 5.8203 0 13 0C20.1797 0 26 5.8203 26 13Z" fill="currentColor"></path></svg>`,
+  warn: `<svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M11.9999 5V16.0007H13.9999V5H11.9999ZM11.9999 18.0007V20.0007H13.9999V18.0007H11.9999Z" fill="currentColor"></path><path fill-rule="evenodd" clip-rule="evenodd" d="M13 24C19.0751 24 24 19.0751 24 13C24 6.92487 19.0751 2 13 2C6.92487 2 2 6.92487 2 13C2 19.0751 5.8203 26 13 26C20.1797 26 26 20.1797 26 13C26 5.8203 20.1797 0 13 0C5.8203 0 0 5.8203 0 13C0 20.1797 5.8203 26 13 26Z" fill="currentColor"></path></svg>`,
+};
+
+const state = {
+  data: null,
+  i18n: null,
+  lang: localStorage.getItem("dub-menu-lang") || "ru",
+  layout: "list",
+  category: null,
+  group: null,
+  searchOpen: false,
+  query: "",
+  cart: loadCart(),
+  orderOpen: false,
+  detailQty: 1,
+  animating: false,
+  arriveFromOther: false,
+  holdPairings: false,
+  dishSwitchEnter: false,
+};
+
+function loadCart() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("dub-menu-cart") || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveCart() {
+  localStorage.setItem("dub-menu-cart", JSON.stringify(state.cart));
+}
+
+function cartQty() {
+  return Object.values(state.cart).reduce((sum, qty) => sum + Number(qty || 0), 0);
+}
+
+function plusBtn(id) {
+  const qty = Number(state.cart[id] || 0);
+  const label = qty ? String(qty) : "+";
+  return `<button type="button" class="dub-plus${qty ? " is--added" : ""}" data-add="${id}" aria-label="${ui("addToOrder")}">${label}</button>`;
+}
+
+function $(sel, root = document) {
+  return root.querySelector(sel);
+}
+
+function sectionById(id) {
+  return state.data.sections.find((s) => s.id === id);
+}
+
+function allDishes() {
+  return state.data.sections.flatMap((s) => s.dishes);
+}
+
+function dishById(id) {
+  return allDishes().find((d) => d.id === id);
+}
+
+function dishPath(dish) {
+  const map = { kitchen: "meals", bar: "drinks", wine: "wines" };
+  return `${BASE}/${map[dish.section]}/${encodeURIComponent(dish.id)}`;
+}
+
+function slugify(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[^a-zа-я0-9]+/gi, "-")
+    .replace(/^-|-$/g, "");
+}
+
+const KITCHEN_GROUPS = {
+  snacks: {
+    aliases: ["закуски", "zakuski", "snacks"],
+    cats: ["Закуски холодные", "Салаты", "Закуски горячие / к пиву"],
+    title: { ru: "Закуски", en: "Starters", ch: "前菜" },
+  },
+  hot: {
+    aliases: ["горячие-блюда", "горячее", "goryachie-blyuda", "goryachee", "hot-dishes"],
+    cats: ["Горячее", "Пасты", "Супы", "Стейки", "Бургеры", "Сеты и тарелки на компанию", "Гарниры"],
+    title: { ru: "Горячие блюда", en: "Hot dishes", ch: "热菜" },
+  },
+  desserts: {
+    aliases: ["десерты", "deserty", "desserts"],
+    cats: ["Десерты и завтрак"],
+    title: { ru: "Десерты", en: "Desserts", ch: "甜点" },
+  },
+};
+
+const HOME_BLOCKS = [
+  { id: "snacks", href: `${BASE}/kitchen?cat=${encodeURIComponent("закуски")}`, color: "#8A8478", title: { ru: "Закуски", en: "Starters", ch: "前菜" }, photo: "assets/home/snacks.webp" },
+  { id: "hot", href: `${BASE}/kitchen?cat=${encodeURIComponent("горячее")}`, color: "#233728", title: { ru: "Горячее", en: "Hot", ch: "热菜" }, photo: "assets/home/hot.webp" },
+  { id: "drinks", href: `${BASE}/bar`, color: "#8A6A32", title: { ru: "Напитки", en: "Drinks", ch: "饮品" }, photo: "assets/home/drinks.webp" },
+  { id: "desserts", href: `${BASE}/kitchen?cat=${encodeURIComponent("десерты")}`, color: "#966F51", title: { ru: "Десерты", en: "Desserts", ch: "甜点" }, photo: "assets/home/desserts.webp" },
+  { id: "wine", href: `${BASE}/wine`, color: "#6E2A32", title: { ru: "Вино", en: "Wine", ch: "葡萄酒" }, photo: "assets/home/wine.webp" },
+];
+
+const CAT_ALIASES = {
+  "закуски-холодные": "Закуски холодные",
+  горячее: "Горячее",
+  goryachee: "Горячее",
+  "десерты-и-завтрак": "Десерты и завтрак",
+  белые: "БЕЛЫЕ ВИНА",
+  красные: "КРАСНЫЕ ВИНА",
+  розовые: "РОЗОВЫЕ ВИНА",
+  игристые: "ИГРИСТЫЕ ВИНА",
+  безалкогольные: "БЕЗАЛКОГОЛЬНЫЕ ВИНА",
+};
+
+function kitchenGroupFromAlias(section, raw) {
+  if (!section || section.id !== "kitchen" || !raw) return null;
+  const key = decodeURIComponent(raw).trim().toLowerCase().replace(/ё/g, "е");
+  const slug = slugify(key);
+  return Object.values(KITCHEN_GROUPS).find((group) => group.aliases.includes(key) || group.aliases.includes(slug)) || null;
+}
+
+function kitchenGroupById(id) {
+  return KITCHEN_GROUPS[id] || null;
+}
+
+function homeBlockTitle(block) {
+  return block.title[lang()] || block.title.ru;
+}
+
+function resolveCategory(section, raw) {
+  if (!raw) return { id: section.categories[0]?.id || null, all: false };
+  const key = decodeURIComponent(raw).trim().toLowerCase().replace(/ё/g, "е");
+  const alias = CAT_ALIASES[key] || CAT_ALIASES[slugify(key)];
+  const hit = section.categories.find((cat) => {
+    const id = String(cat.id || "");
+    const title = String(cat.title || "");
+    return (
+      id === alias ||
+      title === alias ||
+      id.toLowerCase().replace(/ё/g, "е") === key ||
+      title.toLowerCase().replace(/ё/g, "е") === key ||
+      slugify(id) === slugify(key) ||
+      slugify(title) === slugify(key) ||
+      slugify(cat.slug) === slugify(key)
+    );
+  });
+  if (hit) return { id: hit.id, all: false };
+  return { id: null, all: true };
+}
+
+function parseRoute() {
+  const { path } = routeState();
+  const normalized = path.replace(/\/+$/, "") || "/";
+  if (normalized === "/menu" || normalized === "/") return { page: "home" };
+  const parts = normalized.split("/").filter(Boolean);
+  const head = parts[0] === "menu" ? parts.slice(1) : parts;
+  if (!head.length) return { page: "home" };
+  if (["kitchen", "bar", "wine"].includes(head[0])) {
+    return { page: "catalog", section: head[0] };
+  }
+  if (head[0] === "search") return { page: "search" };
+  if (["meals", "drinks", "wines"].includes(head[0]) && head[1]) {
+    return { page: "dish", id: decodeURIComponent(head.slice(1).join("/")) };
+  }
+  return { page: "home" };
+}
+
+function lang() {
+  return state.lang === "en" || state.lang === "ch" ? state.lang : "ru";
+}
+
+const UI_RU = {
+  search: "Поиск",
+  order: "Заказ",
+  photo: "фото",
+  details: "Узнать подробнее",
+  searchEmpty: "Ничего не найдено.",
+  searchHint: "Начните вводить название блюда, коктейля или вина.",
+  searchPlaceholder: "Поиск по меню",
+  emptySection: "В этом разделе пока нет позиций. Их можно добавить в menu-data.json.",
+  no: "Нет",
+  yes: "Да",
+  back: "Вернуться в каталог",
+  composition: "Состав",
+  volume: "Объём",
+  weight: "Вес",
+  grams: "г",
+  kcal: "Ккал",
+  protein: "Белки",
+  fat: "Жиры",
+  carbs: "Углеводы",
+  kbjuNote: "*всего блюда",
+  kbjuNote100: "*на 100 мл",
+  dishPhoto: "фото блюда",
+  pairing: "С чем сочетается",
+  pairingBar: "С каким блюдом сочетается",
+  pairingWine: "Похожее вино",
+  characteristics: "Характеристики",
+  strength: "Крепость",
+  sweetness: "Сладость",
+  intensity: "Насыщенность",
+  wineFact: "Вино",
+  country: "Страна",
+  alcohol: "Крепость",
+  grape: "Сорт винограда",
+  aroma: "Ароматность",
+  tannin: "Танинность",
+  acidity: "Кислотность",
+  body: "Плотность",
+  wine: "вино",
+  bar: "бар",
+  dish: "Блюдо",
+  brand: "Дубровский",
+  pageTitle: "Меню — Рестобар «Дубровский»",
+  loadError: "Не удалось загрузить меню.",
+  close: "Закрыть",
+  price: "Цена",
+  addToOrder: "Добавить в заказ",
+  orderEmpty: "В заказе пока ничего нет.",
+  orderTotal: "Итого",
+  remove: "Убрать",
+};
+
+function ui(key) {
+  return state.i18n?.ui?.[lang()]?.[key] || state.i18n?.ui?.ru?.[key] || UI_RU[key] || key;
+}
+
+function sectionTitle(section) {
+  if (lang() === "ru") return section.title;
+  return state.i18n?.sections?.[section.id]?.[lang()] || section.title;
+}
+
+function catTitle(cat) {
+  if (!cat) return "";
+  if (lang() === "ru") return cat.title;
+  return state.i18n?.categories?.[cat.id]?.[lang()] || cat.title;
+}
+
+function dishName(dish) {
+  if (!dish) return "";
+  if (lang() === "ru") return dish.name;
+  return state.i18n?.dishes?.[dish.id]?.[lang()]?.name || dish.name;
+}
+
+function dishDesc(dish) {
+  if (!dish) return "";
+  if (lang() === "ru") return dish.description || "";
+  return state.i18n?.dishes?.[dish.id]?.[lang()]?.description || dish.description || "";
+}
+
+function dishComposition(dish) {
+  if (lang() === "ru") return dish.composition || dish.description || "—";
+  return state.i18n?.dishes?.[dish.id]?.[lang()]?.description || dish.composition || dish.description || "—";
+}
+
+function logo(kind) {
+  const src = kind === "white" ? state.data.brand.logoWhite : state.data.brand.logoDark;
+  return `<img class="dub-sig" src="${dubAsset(src)}" alt="Дубровский">`;
+}
+
+function heroLogo() {
+  return `<img class="dub-logo-full" src="${dubAsset("brand/logo-full-black.png")}" alt="Дубровский — рестобар">`;
+}
+
+function sidebarLogo() {
+  if (window.matchMedia("(min-width: 768px) and (max-width: 1023px)").matches) {
+    return `<img class="dub-head-img" src="${dubAsset("assets/logo-head-white.png")}" alt="">`;
+  }
+  return logo("white");
+}
+
+function homeTitleLetter(title) {
+  const first = [...String(title || "").trim()][0];
+  return first ? first.toLocaleUpperCase("ru") : "";
+}
+
+function alcoholKbju(dish) {
+  if (!dish) return false;
+  if (dish.section === "wine") return String(dish.alcohol || "") !== "0%";
+  const cat = dish.category || "";
+  if (cat.startsWith("ПИВО") || cat.startsWith("КРЕПКИЙ")) return true;
+  return cat.startsWith("КОКТЕЙЛИ") && !cat.includes("БЕЗАЛКОГОЛЬНЫЕ");
+}
+
+function isStrongAlcohol(dish) {
+  return dish?.section === "bar" && String(dish.category || "").startsWith("КРЕПКИЙ АЛКОГОЛЬ");
+}
+
+function priceLabel(dish) {
+  if (dish.priceLabel) return dish.priceLabel;
+  if (typeof dish.price === "number") return `${dish.price.toLocaleString("ru-RU")} ₽`;
+  return "";
+}
+
+function photoStyle(dish, src = dish?.photo) {
+  if (!src) return "";
+  const url = encodeURI(dubAsset(src)).replace(/'/g, "%27");
+  return `background-image:url('${url}')`;
+}
+
+function cardPhotoStyle(src, extra = "") {
+  const extras = extra.replace(/^;/, "");
+  if (!src) return extras ? ` style="${extras}"` : "";
+  const url = encodeURI(dubAsset(src)).replace(/'/g, "%27");
+  return ` style="--card-photo:url('${url}')${extras ? `;${extras}` : ""}"`;
+}
+
+function studioBg(dish, kind = "card") {
+  if (kind === "detail") return dishDetailBg(dish) || dishBg(dish) || "#1E3040";
+  return dishBg(dish) || "#1E3040";
+}
+
+function studioStyle(color) {
+  return color ? `--studio-bg:${color}` : "";
+}
+
+function isBottleDish(dish) {
+  return Boolean(dish?.palette && (dish.section === "wine" || dish.section === "bar"));
+}
+
+function isKitchenPhoto(dish) {
+  return dish?.section === "kitchen" && Boolean(dish?.photo);
+}
+
+function dishBg(dish) {
+  return dish?.palette?.card_bg || dish?.bg || "";
+}
+
+function dishDetailBg(dish) {
+  return dish?.palette?.detail_bg || dish?.bg || "";
+}
+
+function kitchenDetailSrc(dish) {
+  return dish?.photoDetail || dish?.detail || dish?.photo || "";
+}
+
+function kitchenPalette(dish) {
+  if (dish?.palette) return dish.palette;
+  if (!dish?.bg && !dish?.theme) return null;
+  const dark = dish.theme === "dark";
+  return {
+    card_bg: dish.bg,
+    detail_bg: dish.bg,
+    text: dark ? "#F1E9DA" : "#131312",
+    muted: dark ? "#ABA397" : "#655E54",
+    accent: dark ? "#C9A96E" : "#8F7330",
+    theme: dark ? "dark" : "light",
+  };
+}
+
+function dishPaletteFor(dish) {
+  if ((dish?.section === "wine" || dish?.section === "bar") && dish.palette) return dish.palette;
+  if (dish?.section === "kitchen") return kitchenPalette(dish);
+  return null;
+}
+
+function parseColorChannels(color) {
+  const value = String(color).trim();
+  const rgb = value.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if (rgb) return rgb.slice(1).map(Number);
+  const hex = value.match(/^#([0-9a-f]{6})$/i);
+  if (!hex) return null;
+  return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16));
+}
+
+function mixColors(from, to, amount) {
+  const a = parseColorChannels(from);
+  const b = parseColorChannels(to);
+  if (!a || !b) return from;
+  const mix = a.map((channel, i) => Math.round(channel + (b[i] - channel) * amount));
+  return `rgb(${mix[0]}, ${mix[1]}, ${mix[2]})`;
+}
+
+function kitchenArchShade(bg, dark) {
+  return mixColors(bg, "#131312", dark ? 0.22 : 0.12);
+}
+
+function paletteColors(palette) {
+  const dark = palette.theme === "dark";
+  return {
+    bg: palette.detail_bg,
+    text: dark ? "#F1E9DA" : palette.text,
+    muted: palette.muted,
+    accent: palette.accent,
+    arch: kitchenArchShade(palette.detail_bg, dark),
+  };
+}
+
+function fallbackSurface(dish) {
+  if (dish?.section === "kitchen") {
+    return {
+      bg: "#D1D1C0",
+      text: "rgba(43, 42, 39, 0.6)",
+      muted: "#655E54",
+      accent: "#8F7330",
+      arch: kitchenArchShade("#D1D1C0", false),
+    };
+  }
+  if (dish?.section === "bar" || dish?.section === "wine") {
+    return {
+      bg: "#F1E9DA",
+      text: "rgba(22, 22, 9, 0.5)",
+      muted: "#655E54",
+      accent: "#8F7330",
+      arch: "#F1E9DA",
+    };
+  }
+  return null;
+}
+
+function dishSurfaceColors(dish) {
+  const palette = dishPaletteFor(dish);
+  return palette ? paletteColors(palette) : fallbackSurface(dish);
+}
+
+function dishPage() {
+  return document.querySelector(".body--is-wine-page, .body--is-bar-page, .body--is-kitchen-page");
+}
+
+function setSurfaceTransitions(enabled) {
+  const value = enabled ? "" : "none";
+  const page = dishPage();
+  [page, page?.querySelector(".navbar"), document.querySelector(".sidebar"), document.querySelector(".sidebar__menu-content"), document.querySelector(".card__center-align"), document.body]
+    .filter(Boolean)
+    .forEach((el) => {
+      el.style.transition = value;
+    });
+}
+
+function paintDishSurfaces(bg, arch) {
+  const page = dishPage();
+  if (page) page.style.backgroundColor = bg;
+  const navbar = page?.querySelector(".navbar");
+  if (navbar) navbar.style.backgroundColor = bg;
+  const center = document.querySelector(".card__center-align");
+  if (center) {
+    const shade = arch || center.style.getPropertyValue("--studio-bg").trim() || bg;
+    center.style.backgroundColor = shade;
+    center.style.setProperty("--studio-bg", shade);
+  }
+  const sidebar = document.querySelector(".sidebar");
+  const menu = sidebar?.querySelector(".sidebar__menu-content");
+  if (sidebar) {
+    sidebar.style.backgroundColor = bg;
+    const light = isLightColor(bg);
+    sidebar.classList.toggle("is--on-light", light);
+    const logoImg = sidebar.querySelector("a.sidebar__logo.is--maximized img.dub-sig");
+    if (logoImg) logoImg.src = light ? state.data.brand.logoDark : state.data.brand.logoWhite;
+  }
+  if (menu) menu.style.backgroundColor = bg;
+  document.body.style.backgroundColor = bg;
+}
+
+function paintedBackground(el) {
+  let node = el;
+  while (node) {
+    const bg = getComputedStyle(node).backgroundColor;
+    if (bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") return bg;
+    node = node.parentElement;
+  }
+  return getComputedStyle(document.body).backgroundColor;
+}
+
+function isLightColor(color) {
+  const channels = parseColorChannels(color);
+  if (!channels) return false;
+  const [r, g, b] = channels;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150;
+}
+
+function syncSidebarToCard() {
+  const sidebar = document.querySelector(".sidebar");
+  if (!sidebar) return;
+  const menu = sidebar.querySelector(".sidebar__menu-content");
+  const logoImg = sidebar.querySelector("a.sidebar__logo.is--maximized img.dub-sig");
+  const info = document.querySelector("div.item__info-container");
+  if (!info) {
+    sidebar.classList.remove("is--on-light");
+    sidebar.style.removeProperty("background-color");
+    menu?.style.removeProperty("background-color");
+    if (logoImg) logoImg.src = state.data.brand.logoWhite;
+    return;
+  }
+  const bg = paintedBackground(info);
+  sidebar.style.backgroundColor = bg;
+  if (menu) menu.style.backgroundColor = bg;
+  const light = isLightColor(bg);
+  sidebar.classList.toggle("is--on-light", light);
+  if (logoImg) logoImg.src = light ? state.data.brand.logoDark : state.data.brand.logoWhite;
+}
+
+function applyWinePalette(dish) {
+  const page = document.querySelector(".body--is-wine-page, .body--is-bar-page, .body--is-kitchen-page");
+  if (!page) return;
+  const palette = isBottleDish(dish) ? dish.palette : dish?.section === "kitchen" ? kitchenPalette(dish) : null;
+  if (!palette) {
+    page.removeAttribute("data-theme");
+    page.style.removeProperty("--wine-detail-bg");
+    page.style.removeProperty("--wine-text");
+    page.style.removeProperty("--wine-muted");
+    page.style.removeProperty("--wine-accent");
+    page.style.removeProperty("--kitchen-arch-bg");
+    return;
+  }
+  const dark = palette.theme === "dark";
+  const colors = paletteColors(palette);
+  page.dataset.theme = dark ? "dark" : "light";
+  page.style.setProperty("--wine-detail-bg", colors.bg);
+  page.style.setProperty("--wine-text", colors.text);
+  page.style.setProperty("--wine-muted", colors.muted);
+  page.style.setProperty("--wine-accent", colors.accent);
+  if (dish?.section === "kitchen") page.style.setProperty("--kitchen-arch-bg", colors.arch);
+  else page.style.removeProperty("--kitchen-arch-bg");
+  document.body.style.backgroundColor = colors.bg;
+  const center = document.querySelector(".card__center-align");
+  if (center) {
+    const archColor = dish?.section === "kitchen" ? colors.arch : kitchenArchShade(studioBg(dish, "detail"), palette.theme === "dark");
+    center.style.setProperty("--studio-bg", archColor);
+    center.style.backgroundColor = archColor;
+  }
+}
+
+function tweenDishBackground(dish, duration = 1) {
+  const page = dishPage();
+  const next = dishSurfaceColors(dish);
+  if (!page || !next) return;
+  if (!gsapReady()) {
+    applyWinePalette(dish);
+    syncSidebarToCard();
+    return;
+  }
+  setSurfaceTransitions(false);
+  const from = {
+    bg: page.style.getPropertyValue("--wine-detail-bg").trim() || getComputedStyle(page).backgroundColor,
+    text: page.style.getPropertyValue("--wine-text").trim() || getComputedStyle(page).color,
+    muted: page.style.getPropertyValue("--wine-muted").trim() || next.muted,
+    accent: page.style.getPropertyValue("--wine-accent").trim() || next.accent,
+    arch:
+      document.querySelector(".card__center-align")?.style.backgroundColor ||
+      document.querySelector(".card__center-align")?.style.getPropertyValue("--studio-bg").trim() ||
+      page.style.getPropertyValue("--kitchen-arch-bg").trim() ||
+      getComputedStyle(document.querySelector(".card__center-align") || page).backgroundColor,
+  };
+  const mixBg = gsap.utils.interpolate(from.bg, next.bg);
+  const mixText = gsap.utils.interpolate(from.text, next.text);
+  const mixMuted = gsap.utils.interpolate(from.muted, next.muted);
+  const mixAccent = gsap.utils.interpolate(from.accent, next.accent);
+  const mixArch = gsap.utils.interpolate(from.arch, next.arch);
+  gsap.to(
+    { t: 0 },
+    {
+      t: 1,
+      duration,
+      ease: "power1.inOut",
+      onUpdate() {
+        const t = this.ratio;
+        const bg = mixBg(t);
+        const arch = mixArch(t);
+        page.style.setProperty("--wine-detail-bg", bg);
+        page.style.setProperty("--wine-text", mixText(t));
+        page.style.setProperty("--wine-muted", mixMuted(t));
+        page.style.setProperty("--wine-accent", mixAccent(t));
+        if (dish?.section === "kitchen") page.style.setProperty("--kitchen-arch-bg", arch);
+        paintDishSurfaces(bg, arch);
+      },
+      onComplete() {
+        setSurfaceTransitions(true);
+      },
+    }
+  );
+}
+
+function sidebar(active) {
+  const items = state.data.sections
+    .map((s) => {
+      const current = s.id === active ? ' aria-current="page" class="sidebar__menu-item w-inline-block w--current"' : ' class="sidebar__menu-item w-inline-block"';
+      return `<li><a id="${s.id}-link" href="${s.href}"${current}><div class="sidebar__link-text is--out">${sectionTitle(s)}</div></a></li>`;
+    })
+    .join("");
+  const currentLang = lang();
+  return `
+    <div class="sidebar">
+      <div class="sidebar__content">
+        <div class="sidebar__mobile-btn w-embed"></div>
+        <a href="/" class="sidebar__logo is--maximized is--out" aria-label="Дубровский">${sidebarLogo()}</a>
+        <div class="sidebar__menu-content">
+          <ul role="list" class="sidebar__menu w-list-unstyled">
+            <li><a href="${BASE}/" class="sidebar__logo is--mobile">${logo("white")}</a></li>
+            ${items}
+          </ul>
+        </div>
+        <div class="sidebar__options">
+          <a id="search-link" href="${BASE}/search" class="sidebar__menu-item is--options w-inline-block">
+            <div class="sidebar__link-text is--option is--out">${ui("search")}</div>
+          </a>
+          <a id="cart-link" href="#" class="sidebar__menu-item is--options w-inline-block">
+            <div class="sidebar__link-text is--option is--out">${ui("order")}</div>
+            <div class="cart__item-num is--out">${cartQty()}</div>
+          </a>
+          <div class="sidebar__menu-item is--options language">
+            <button type="button" class="sidebar__link-language${currentLang === "ru" ? " active" : ""}" data-lang="ru">RU</button>
+            <p class="sidebar__link-language separator">|</p>
+            <button type="button" class="sidebar__link-language${currentLang === "en" ? " active" : ""}" data-lang="en">EN</button>
+            <p class="sidebar__link-language separator">|</p>
+            <button type="button" class="sidebar__link-language${currentLang === "ch" ? " active" : ""}" data-lang="ch">CH</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function navbar(section, showLayout, activeCat) {
+  const selected = activeCat || (!state.showAll && (state.category || section.categories[0]?.id));
+  const cats = (section.categories || [])
+    .map((c) => {
+      const active = selected === c.id ? " is--active" : "";
+      return `<li class="categories__name-list-item"><p class="categories__name is--kitchen${active}" data-cat="${c.id}">${catTitle(c)}</p></li>`;
+    })
+    .join("");
+  const layout = showLayout
+    ? `<div class="navbar__layout-btns">
+        <div layoutbtn="smallCards" class="navbar__layout-btn w-embed${state.layout === "grid" ? " is--active" : ""}">${ICONS.list}</div>
+        <div layoutbtn="bigCards" class="navbar__layout-btn w-embed${state.layout === "list" ? " is--active" : ""}">${ICONS.grid}</div>
+      </div>`
+    : "";
+  return `<div class="navbar kitchen-navbar"><ul role="list" class="categories__name-list w-list-unstyled">${cats}</ul>${layout}</div>`;
+}
+
+function cardHtml(dish, index) {
+  const pos = state.layout === "grid" ? " is--card-position" : "";
+  const fit = dish.section === "wine" ? " is--wine" : dish.section === "bar" ? " is--bar" : dish.section === "kitchen" ? " is--kitchen" : "";
+  const photoClass = dish.section === "kitchen" ? "kitchen-card__photo" : dish.section === "wine" ? "wine-card__photo" : "bar-card__photo";
+  const cardBg = `;${studioStyle(studioBg(dish))}`;
+  const studio = " is--studio";
+  const bg = dish.photo
+    ? `<div class="item__image is--bg${fit}${studio}"${cardPhotoStyle(dish.photo, cardBg)}><img class="${photoClass}" src="${dubAsset(dish.photo)}" alt=""></div>`
+    : `<div class="item__image is--bg is--studio"${cardPhotoStyle("", cardBg)}></div>`;
+  return `
+    <div role="listitem" class="category__item--new is--recommendation item-parent is--new is--kitchen w-dyn-item" style="animation-delay:${Math.min(index, 8) * 0.05}s">
+      <a href="${dishPath(dish)}" class="list__tooltip-container w-inline-block">
+        <div class="list__tooltip"><p class="list__tooltip-text">${ui("details")}</p></div>
+      </a>
+      <div positionvalue="cardsPosition" class="category__item-link to-hover is--item is--new${pos}">
+        <div class="new-item__bg item-bg-parent is--new">${bg}</div>
+        <div class="recom-item__info is--new">
+          <h2 class="catalog__item-name is--new">${dishName(dish)}</h2>
+          <p class="catalog__item-description">${dishDesc(dish)}</p>
+            <div class="catalog-item__price-container is--new is--recom">
+            <div class="catalog__item-price w-embed"><h2 class="catalog__item-price is--recommend is--price">${priceLabel(dish)}</h2></div>
+            ${plusBtn(dish.id)}
+          </div>
+        </div>
+      </div>
+      <div positionvalue="cardsPosition" class="category__item-link to-hover is--item is--new-small is--cards${pos}">
+        <div class="new-item__bg item-bg-parent is--hookah is--fruit is--card-position">${bg}</div>
+        <div class="recom-item__info is--hookah is--fruit">
+          <h2 class="catalog__item-name is--new-recommended is--card-position">${dishName(dish)}</h2>
+            <div class="catalog-item__price-container is--recom is--hookah is--card-position">
+            <div class="catalog__item-price w-embed"><h2 class="catalog__item-price is--recommend is--price">${priceLabel(dish)}</h2></div>
+            ${plusBtn(dish.id)}
+          </div>
+        </div>
+      </div>
+      <a href="${dishPath(dish)}" class="category-item__link-block to-hover w-inline-block"></a>
+    </div>`;
+}
+
+function searchPanel() {
+  const q = state.query.trim().toLowerCase();
+  const hits = !q
+    ? []
+    : allDishes().filter((d) => `${dishName(d)} ${dishDesc(d)} ${d.name} ${d.description || ""} ${d.category}`.toLowerCase().includes(q));
+  const list = hits.length
+    ? hits
+        .slice(0, 40)
+        .map((d) => `<a href="${dishPath(d)}"><span>${dishName(d)}</span><span>${priceLabel(d)}</span></a>`)
+        .join("")
+    : q
+      ? `<p class="dub-empty">${ui("searchEmpty")}</p>`
+      : `<p class="dub-empty">${ui("searchHint")}</p>`;
+  return `
+    <div class="dub-search${state.searchOpen ? " is-open" : ""}" id="search-panel">
+      <div class="dub-search__bar">
+        <h2 class="dub-search__title">${ui("search")}</h2>
+        <button type="button" class="dub-search__close" id="search-close">${ui("close")}</button>
+      </div>
+      <input id="search-input" type="search" placeholder="${ui("searchPlaceholder")}" value="${state.query.replace(/"/g, "&quot;")}" />
+      <div class="dub-search__results">${list}</div>
+    </div>`;
+}
+
+function orderPanel() {
+  const rows = Object.entries(state.cart)
+    .map(([id, qty]) => {
+      const dish = dishById(id);
+      if (!dish || !qty) return "";
+      return `<div class="dub-order__row" data-order-id="${id}">
+        <span>${dishName(dish)}</span>
+        <div class="dub-order__qty">
+          <button type="button" class="dub-order__qty-btn" data-order-qty="-1" data-order-id="${id}" aria-label="-">−</button>
+          <span>${qty}</span>
+          <button type="button" class="dub-order__qty-btn" data-order-qty="1" data-order-id="${id}" aria-label="+">+</button>
+        </div>
+        <span>${priceLabel(dish)}</span>
+        <button type="button" class="dub-order__remove" data-remove="${id}">${ui("remove")}</button>
+      </div>`;
+    })
+    .join("");
+  const total = Object.entries(state.cart).reduce((sum, [id, qty]) => {
+    const dish = dishById(id);
+    return sum + (dish && typeof dish.price === "number" ? dish.price * qty : 0);
+  }, 0);
+  return `
+    <div class="dub-order${state.orderOpen ? " is-open" : ""}" id="order-panel">
+      <div class="dub-order__bar">
+        <h2 class="dub-order__title">${ui("order")}</h2>
+        <button type="button" class="dub-order__close" id="order-close">${ui("close")}</button>
+      </div>
+      <div class="dub-order__list">${rows || `<p class="dub-empty">${ui("orderEmpty")}</p>`}</div>
+      ${rows ? `<p class="dub-order__total">${ui("orderTotal")} ${total.toLocaleString("ru-RU")} ₽</p>` : ""}
+    </div>`;
+}
+
+function closeSearch() {
+  state.searchOpen = false;
+  state.query = "";
+  const route = parseRoute();
+  if (route.page === "search") {
+    go(`${BASE}/kitchen`);
+    return;
+  }
+  closeOverlay($("#search-panel"));
+  const input = $("#search-input");
+  if (input) input.value = "";
+}
+
+function openOverlay(panel) {
+  if (!panel) return;
+  panel.classList.add("is-open");
+}
+
+function closeOverlay(panel) {
+  if (!panel) return;
+  panel.classList.remove("is-open");
+}
+
+function fadeSwap(update) {
+  const app = $("#app");
+  if (!gsapReady() || !app) {
+    update();
+    return;
+  }
+  if (state.animating) return;
+  state.animating = true;
+  ensureEases();
+  gsap.to(app, {
+    opacity: 0,
+    duration: 0.4,
+    ease: "power1.inOut",
+    onComplete() {
+      update();
+      const next = $("#app");
+      if (!next) {
+        state.animating = false;
+        return;
+      }
+      gsap.fromTo(
+        next,
+        { opacity: 0 },
+        {
+          opacity: 1,
+          duration: 0.4,
+          ease: "power1.inOut",
+          onComplete() {
+            state.animating = false;
+          },
+        }
+      );
+    },
+  });
+}
+
+function renderHome() {
+  document.body.className = "";
+  document.body.removeAttribute("style");
+  const cols = HOME_BLOCKS.map((block) => {
+    const title = homeBlockTitle(block);
+    const photoLow = block.id === "hot" || block.id === "desserts";
+    const photoClass = photoLow ? "section__image-container is--home is--centered" : "section__image-container is--home";
+    const photoStyle = photoLow ? ' style="top:13.8rem"' : ' style="top:0"';
+    const linkStyle = photoLow ? ' style="margin-top:3.1rem"' : "";
+    return `
+      <a href="${block.href}" class="main__section is--${block.id} w-inline-block" style="background-color:${block.color}">
+        ${block.photo ? `<div class="${photoClass}"${photoStyle}><img src="${dubAsset(block.photo)}" alt=""></div>` : ""}
+        <div class="section__link is--centered"${linkStyle}><h3>${title}</h3><div class="section__arrow-icon w-embed">${ICONS.arrow}</div></div>
+        <h2 id="${block.id}-title" class="title is--main">${homeTitleLetter(title)}</h2>
+      </a>`;
+  }).join("");
+  $("#app").innerHTML = `
+    <div class="main">
+      <div class="main__hero">
+        <div class="hero__logo"><a href="${BASE}/" class="hero__logo-link">${heroLogo()}</a></div>
+      </div>
+      <div class="sections-container">${cols}</div>
+      ${phoneHomeHtml()}
+    </div>`;
+  bindHomeHover();
+}
+
+function compactMenu() {
+  return window.matchMedia("(max-width: 1023px)").matches;
+}
+
+function phoneMenu() {
+  return window.matchMedia("(max-width: 767px)").matches;
+}
+
+function phoneHomeHtml() {
+  const arches = [
+    { id: "kitchen", href: `${BASE}/kitchen`, photo: "assets/home/snacks.webp" },
+    { id: "bar", href: `${BASE}/bar`, photo: "assets/home/drinks.webp" },
+    { id: "wine", href: `${BASE}/wine`, photo: "assets/home/wine.webp" },
+  ];
+  return `
+    <div class="dub-phone-home">
+      <a href="${BASE}/" class="dub-phone-home__crest" aria-label="Дубровский">${heroLogo()}</a>
+      <div class="dub-phone-home__arches">
+        ${arches
+          .map((arch) => {
+            const section = sectionById(arch.id);
+            const title = { kitchen: "Кухня", bar: "Бар", wine: "Вино" }[arch.id] || (section ? sectionTitle(section) : arch.id);
+            return `<a href="${arch.href}" class="dub-phone-arch is--${arch.id}">
+              <span class="dub-phone-arch__photo"><img src="${dubAsset(arch.photo)}" alt=""></span>
+              <span class="dub-phone-arch__label">${title}</span>
+              <span class="dub-phone-arch__arrow" aria-hidden="true">${ICONS.arrow}</span>
+            </a>`;
+          })
+          .join("")}
+      </div>
+    </div>`;
+}
+
+function phoneOrderHtml() {
+  return phoneMenu()
+    ? `<a href="#" class="dub-phone-order" id="cart-link-bar">${ui("order")} <span class="cart__item-num">${cartQty()}</span></a>`
+    : "";
+}
+
+function sectionBarHtml(active) {
+  const links = (state.data.sections || [])
+    .map((section) => {
+      const current = section.id === active ? " is--current" : "";
+      return `<a href="${section.href}" class="dub-section-bar__link${current}">${sectionTitle(section)}</a>`;
+    })
+    .join('<span class="dub-section-bar__dot">·</span>');
+  return phoneMenu()
+    ? `<nav class="dub-section-bar" aria-label="Разделы">${links}<a href="${BASE}/search" class="dub-section-bar__search" id="search-link-bar">${ui("search")}</a><a href="#" class="dub-section-bar__order" id="cart-link-bar">${ui("order")} <span class="cart__item-num">${cartQty()}</span></a></nav>`
+    : "";
+}
+
+function counterLabel(value) {
+  const text = String(value);
+  return compactMenu() ? text.padStart(2, "0") : text;
+}
+
+function bindHomeHover() {
+  const sections = [...document.querySelectorAll(".main__section")];
+  const container = $(".sections-container");
+  if (!container) return;
+  container.addEventListener("mouseleave", () => {
+    sections.forEach((sec) => {
+      sec.classList.remove("is--opened");
+    });
+  });
+  sections.forEach((section) => {
+    section.addEventListener("mouseenter", () => {
+      sections.forEach((sec) => {
+        sec.classList.toggle("is--opened", sec === section);
+      });
+    });
+  });
+}
+
+function filteredDishes(section) {
+  if (state.showAll) return section.dishes;
+  const cat = state.category || section.categories[0]?.id;
+  return section.dishes.filter((d) => !cat || d.category === cat);
+}
+
+function renderCatalog(sectionId) {
+  const section = sectionById(sectionId);
+  const queryCat = new URLSearchParams(routeState().query).get("cat");
+  if (queryCat) {
+    const resolved = resolveCategory(section, queryCat);
+    if (resolved.id) {
+      state.showAll = false;
+      state.category = resolved.id;
+      state.group = null;
+    } else {
+      const group = kitchenGroupFromAlias(section, queryCat);
+      if (group) {
+        state.group = Object.keys(KITCHEN_GROUPS).find((id) => KITCHEN_GROUPS[id] === group) || null;
+        state.showAll = false;
+        if (!group.cats.includes(state.category)) state.category = group.cats[0];
+      } else {
+        state.showAll = resolved.all;
+        state.category = resolved.id;
+        state.group = null;
+      }
+    }
+  } else {
+    state.group = null;
+    if (!state.showAll && (!state.category || !section.categories.some((c) => c.id === state.category))) {
+      state.category = section.categories[0]?.id || null;
+    }
+  }
+  if (!state.showAll && state.category && !section.categories.some((c) => c.id === state.category)) {
+    state.category = section.categories[0]?.id || null;
+  }
+  const cat = state.showAll ? null : section.categories.find((c) => c.id === state.category) || section.categories[0];
+  const dishes = filteredDishes(section);
+  const pos = state.layout === "grid" ? " is--card-position" : "";
+  const categoryScroll = categoryListScroll();
+  document.body.className = "";
+  document.body.style.overflow = "auto";
+  paintBodyBackground("#131312");
+  $("#app").innerHTML = `
+    <div class="body--is-categories">
+      ${sectionBarHtml(section.id)}
+      ${navbar(section, true)}
+      ${sidebar(section.id)}
+      <div class="categories-items">
+        <div class="list__info-container">
+          <div class="list__section-title-container"><h2 class="list__section-title">${catTitle(cat) || sectionTitle(section)}</h2></div>
+        </div>
+        ${
+          dishes.length
+            ? `<div class="w-dyn-list"><div positionvalue="cardsPosition" role="list" class="category__list is--recommended is--new w-dyn-items${pos}">${dishes
+                .map(cardHtml)
+                .join("")}</div></div>`
+            : `<p class="dub-empty">${ui("emptySection")}</p>`
+        }
+      </div>
+    </div>
+    ${searchPanel()}
+    ${orderPanel()}`;
+  bindCatalog(section);
+  bindCatalogPhotoHover();
+  restoreCategoryListScroll(categoryScroll);
+  revealActiveCategory();
+  revealCards();
+  fitCardPhotos();
+}
+
+function categoryListScroll() {
+  const list = document.querySelector("ul.categories__name-list");
+  return list ? list.scrollLeft : 0;
+}
+
+function restoreCategoryListScroll(scrollLeft) {
+  const list = document.querySelector("ul.categories__name-list");
+  if (!list) return;
+  list.style.paddingLeft = "";
+  list.style.paddingRight = "";
+  const max = Math.max(0, list.scrollWidth - list.clientWidth);
+  list.scrollLeft = Math.max(0, Math.min(max, scrollLeft));
+}
+
+function revealActiveCategory() {
+  const active = document.querySelector(".categories__name.is--active");
+  const list = document.querySelector("ul.categories__name-list");
+  const nav = document.querySelector(".navbar");
+  if (!active) return;
+  const scroller = list && list.scrollWidth > list.clientWidth + 2 ? list : nav;
+  if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 2) return;
+  const item = active.getBoundingClientRect();
+  const box = scroller.getBoundingClientRect();
+  if (item.left < box.left + 8) scroller.scrollLeft -= box.left + 8 - item.left;
+  else if (item.right > box.right - 8) scroller.scrollLeft += item.right - (box.right - 8);
+}
+
+function bindCatalog(section) {
+  document.querySelectorAll(".categories__name").forEach((el) => {
+    el.addEventListener("click", () => {
+      if (state.animating) return;
+      const list = document.querySelector(".categories-items");
+      const apply = () => {
+        state.showAll = false;
+        state.group = null;
+        state.category = el.dataset.cat;
+        const slug = section.categories.find((c) => c.id === el.dataset.cat)?.slug || slugify(el.dataset.cat);
+        replaceMenuUrl(`${section.href}?cat=${encodeURIComponent(slug)}`);
+        renderCatalog(section.id);
+        const target = document.querySelector(".list__section-title");
+        if (target) window.scrollTo(0, Math.max(0, target.getBoundingClientRect().top + window.scrollY - 200));
+        const nextList = document.querySelector(".categories-items");
+        if (nextList) {
+          nextList.style.transition = "none";
+          nextList.style.opacity = "0";
+          void nextList.offsetWidth;
+          nextList.style.transition = "opacity 0.5s ease-in-out";
+          nextList.style.opacity = "1";
+        }
+      };
+      if (!list) {
+        apply();
+        return;
+      }
+      state.animating = true;
+      list.style.transition = "opacity 0.5s ease-in-out";
+      list.style.opacity = "0";
+      setTimeout(() => {
+        apply();
+        setTimeout(() => {
+          state.animating = false;
+        }, 500);
+      }, 500);
+    });
+  });
+  document.querySelectorAll(".navbar__layout-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (state.animating) return;
+      const nextLayout = btn.getAttribute("layoutbtn") === "smallCards" ? "grid" : "list";
+      if (state.layout === nextLayout) return;
+      state.layout = nextLayout;
+      const list = document.querySelector(".categories-items");
+      if (!list) {
+        renderCatalog(section.id);
+        return;
+      }
+      state.animating = true;
+      list.style.opacity = "0";
+      setTimeout(() => {
+        renderCatalog(section.id);
+        const nextList = document.querySelector(".categories-items");
+        if (nextList) {
+          nextList.style.opacity = "0";
+          requestAnimationFrame(() => {
+            nextList.style.opacity = "1";
+          });
+        }
+        setTimeout(() => {
+          state.animating = false;
+        }, 500);
+      }, 500);
+    });
+  });
+  bindChrome();
+}
+
+function kbjuValue(v) {
+  if (v === null || v === undefined || v === "") return "—";
+  return String(v).replace(".", ",");
+}
+
+function isMixedDrink(dish) {
+  if (dish?.section !== "bar") return false;
+  const cat = String(dish.category || "");
+  return (
+    cat.startsWith("КОКТЕЙЛИ") ||
+    cat.includes("ЛИМОНАД") ||
+    cat.includes("СМУЗИ") ||
+    cat.includes("ФРЕШ") ||
+    cat.includes("МОЛОЧН")
+  );
+}
+
+function clampScore(n) {
+  return Math.max(1, Math.min(5, Math.round(n)));
+}
+
+function textScore(text, words, base) {
+  const hay = String(text || "").toLowerCase();
+  let score = base;
+  words.forEach(([word, delta]) => {
+    if (hay.includes(word)) score += delta;
+  });
+  return clampScore(score);
+}
+
+function barTraits(dish) {
+  const text = `${dish.name} ${dish.composition || ""} ${dish.description || ""} ${dish.category || ""}`;
+  const cat = String(dish.category || "");
+  let strength = 3;
+  if (cat.includes("БЕЗАЛКОГОЛЬ") || cat.includes("ЛИМОНАД") || cat.includes("СМУЗИ") || cat.includes("ФРЕШ") || cat.includes("МОЛОЧН")) strength = 1;
+  else if (cat.includes("СПРИТЦ") || cat.includes("ФИЗЗ")) strength = 2;
+  else if (cat.includes("КЛАССИКА ВЕЧЕРА")) strength = 4;
+  const sweetness = textScore(text, [["слад", 1], ["сироп", 1], ["мёд", 1], ["мед", 1], ["карамел", 1], ["ликёр", 1], ["ликер", 1], ["сух", -1], ["биттер", -1], ["кампари", -1]], 3);
+  const intensity = textScore(text, [["копч", 1], ["кофе", 1], ["шоколад", 1], ["прян", 1], ["ягод", 1], ["цитрус", 1], ["лёгк", -1], ["легк", -1], ["содов", -1]], 3);
+  return [
+    [ui("strength"), strength],
+    [ui("sweetness"), sweetness],
+    [ui("intensity"), intensity],
+  ];
+}
+
+function wineTraits(dish) {
+  const text = `${dish.description || ""} ${dish.sweetness || ""} ${dish.style || ""} ${dish.grape || ""}`;
+  const sweetMap = { сухое: 1, "полусухое": 2, "полусладкое": 4, сладкое: 5 };
+  const sweetness = sweetMap[String(dish.sweetness || dish.style || "").toLowerCase()] || textScore(text, [["слад", 2], ["сух", -1]], 2);
+  const red = String(dish.category || "").includes("КРАСН");
+  return {
+    facts: [
+      [ui("wineFact"), dish.name],
+      [ui("country"), dish.country || "—"],
+      [ui("alcohol"), dish.alcohol || "—"],
+      [ui("grape"), dish.grape || "—"],
+    ],
+    grades: [
+      [ui("aroma"), textScore(text, [["аромат", 1], ["букет", 1], ["цветоч", 1]], 3), true],
+      [ui("tannin"), red ? textScore(text, [["танин", 1], ["мягк", -1]], 3) : 1, true],
+      [ui("acidity"), textScore(text, [["кисл", 1], ["свеж", 1], ["минерал", 1]], 3), false],
+      [ui("sweetness"), sweetness, false],
+      [ui("body"), textScore(text, [["плотн", 1], ["насыщ", 1], ["лёгк", -1], ["легк", -1]], red ? 4 : 3), false],
+    ],
+  };
+}
+
+function diamonds(score) {
+  return `<div class="grade__stars is--bar">${[1, 2, 3, 4, 5]
+    .map((n) => `<span class="grade__star-icon${n <= score ? " is--on" : ""}" aria-hidden="true"></span>`)
+    .join("")}</div>`;
+}
+
+function archPhoto(dish) {
+  return dish?.photoArch || dish?.photo || "";
+}
+
+function slideShift() {
+  return window.innerWidth * 0.26805555555555554;
+}
+
+function kitchenSlideHtml(dish, side) {
+  const src = isKitchenPhoto(dish) ? kitchenDetailSrc(dish) : "";
+  const bg = studioStyle(studioBg(dish, "detail"));
+  return `
+    <div class="kitchen__image-container is--${side}">
+      <div class="kitchen__image-bg is--${side} is--studio" style="${bg};box-shadow:none;border:none;"></div>
+      ${src ? `<img class="kitchen__image is--${side}" src="${dubAsset(src)}" alt="">` : ""}
+    </div>`;
+}
+
+function categoryDishes(dish) {
+  const section = sectionById(dish.section);
+  const same = (section?.dishes || []).filter((item) => item.category === dish.category);
+  return same.length ? same : section?.dishes || [];
+}
+
+function switchDishes(dish) {
+  const section = sectionById(dish.section);
+  if (dish?.section === "kitchen") return section?.dishes || [];
+  return categoryDishes(dish);
+}
+
+function dishPageBackground(dish) {
+  if (!dish) return "#F1E9DA";
+  if (dish.section === "kitchen") return kitchenPalette(dish)?.detail_bg || dish.bg || "#d1d1c0";
+  if (isBottleDish(dish)) return dish.palette?.detail_bg || "#F1E9DA";
+  return dish.palette?.detail_bg || dish.bg || "#F1E9DA";
+}
+
+function paintBodyBackground(color) {
+  document.body.style.backgroundColor = color || "#F1E9DA";
+}
+
+function paintSidebarBackground(color) {
+  const sidebar = document.querySelector(".sidebar");
+  if (!sidebar || !color) return;
+  const menu = sidebar.querySelector(".sidebar__menu-content");
+  sidebar.style.transition = "background-color 1s ease";
+  sidebar.style.backgroundColor = color;
+  if (menu) {
+    menu.style.transition = "background-color 1s ease";
+    menu.style.backgroundColor = color;
+  }
+}
+
+function backgroundForUrl(url) {
+  const nextId = dishIdFromUrl(url);
+  if (nextId) return dishPageBackground(dishById(nextId));
+  const path = String(url || "").split("?")[0];
+  if (path.includes("/menu/kitchen") || path.includes("/menu/bar") || path.includes("/menu/wine") || path.includes("/menu/search")) {
+    return "#131312";
+  }
+  return "#131312";
+}
+
+function barSlideHtml(dish, side) {
+  const src = archPhoto(dish);
+  const bg = studioStyle(studioBg(dish, "detail"));
+  return `<div class="bar__image-container is--${side} is--studio" style="${bg}">${
+    src ? `<img class="bar-arch__photo" src="${dubAsset(src)}" alt="">` : ""
+  }</div>`;
+}
+
+function wineSlideHtml(dish, side) {
+  const src = archPhoto(dish);
+  const bg = studioStyle(studioBg(dish, "detail"));
+  return `
+    <div class="wine__image-container is--${side} is--studio" style="${bg}">
+      ${src ? `<img class="wine-arch__photo" src="${dubAsset(src)}" alt="">` : ""}
+    </div>`;
+}
+
+function detailInfoHtml(dish) {
+  const allergens = (dish.allergens || []).length ? dish.allergens.join(", ") : ui("no");
+  const veg = dish.vegetarian === true ? ui("yes") : ui("no");
+  if (dish.section === "wine") {
+    const traits = wineTraits(dish);
+    return `
+      <h1 class="item__name is--wine">${dishName(dish)}</h1>
+      <p class="item__description is--kitchen">${dishDesc(dish)}</p>
+      <div class="item__info-container is--wine">
+        <div class="wine__facts">
+          ${traits.facts.map(([label, value]) => `<div class="wine__fact-item"><p class="wine__fact-label">${label}</p><p class="wine__fact">${value}</p></div>`).join("")}
+        </div>
+        <div class="item__grades">
+          ${traits.grades
+            .map(
+              ([label, score, wide]) => `
+              <div class="item__grade-item${wide ? " is--wide" : ""}">
+                <p class="item__grade-label">${label}</p>
+                ${diamonds(score)}
+              </div>`
+            )
+            .join("")}
+        </div>
+      </div>`;
+  }
+  if (isMixedDrink(dish)) {
+    return `
+      <h1 class="item__name is--bar">${dishName(dish)}</h1>
+      ${dishDesc(dish) && dishDesc(dish) !== dishComposition(dish) ? `<p class="item__description is--kitchen">${dishDesc(dish)}</p>` : ""}
+      <div class="item__info-container">
+        <div class="item__info"><h2 class="item__info-title is--bar">${ui("composition")}</h2><p class="item__description is--bar">${dishComposition(dish)}</p></div>
+        <div class="item__info is--volume"><h2 class="item__info-title is--bar">${ui("volume")}</h2><p class="item__description is--bar">${dish.volume || "—"}</p></div>
+        <div class="item__info">
+          <h2 class="item__info-title is--bar is--traits">${ui("characteristics")}</h2>
+          ${barTraits(dish)
+            .map(
+              ([label, score]) => `
+              <div class="item__grade-item is--bar">
+                <p class="item__grade-label">${label}</p>
+                ${diamonds(score)}
+              </div>`
+            )
+            .join("")}
+        </div>
+      </div>`;
+  }
+  if (dish.section === "bar") {
+    return `
+      <h1 class="item__name is--bar">${dishName(dish)}</h1>
+      <p class="item__description is--kitchen">${dishDesc(dish)}</p>
+      <div class="item__info-container">
+        ${dish.composition || dish.description ? `<div class="item__info"><h2 class="item__info-title is--bar">${ui("composition")}</h2><p class="item__description is--bar">${dishComposition(dish)}</p></div>` : ""}
+        <div class="item__info is--volume"><h2 class="item__info-title is--bar">${ui("volume")}</h2><p class="item__description is--bar">${dish.volume || "—"}</p></div>
+      </div>`;
+  }
+  return `
+    <h1 class="item__name is--kitchen">${dishName(dish)}</h1>
+    <p class="item__description is--kitchen">${dishDesc(dish)}</p>
+    <div class="item__info-container">
+      <div class="item__info"><h2 class="item__info-title is--bar">${ui("composition")}</h2><p class="item__description is--bar">${dishComposition(dish)}</p></div>
+      <div class="item__info"><h2 class="item__info-title is--bar">${ui("weight")}</h2><p class="item__description is--bar">${dish.weight ? `${dish.weight} ${ui("grams")}` : "—"}</p></div>
+      <div class="kitchen__values-info">
+        <div class="kitchen__value-container"><h2 class="kitchen__value">${kbjuValue(dish.kbju?.kcal)}</h2><p class="kitchen__value-description">${ui("kcal")}</p></div>
+        <div class="kitchen__value-container"><h2 class="kitchen__value">${kbjuValue(dish.kbju?.protein)}</h2><p class="kitchen__value-description">${ui("protein")}</p></div>
+        <div class="kitchen__value-container"><h2 class="kitchen__value">${kbjuValue(dish.kbju?.fat)}</h2><p class="kitchen__value-description">${ui("fat")}</p></div>
+        <div class="kitchen__value-container is--last"><h2 class="kitchen__value">${kbjuValue(dish.kbju?.carbs)}</h2><p class="kitchen__value-description">${ui("carbs")}</p></div>
+      </div>
+      <p class="kitchen__values-warning">${ui("kbjuNote")}</p>
+      <div class="kitchen__warnings">
+        <div class="kitchen__warning-item"><div class="warning-item__icon w-embed">${ICONS.leaf}</div><p class="kitchen__warning-text">${veg}</p></div>
+        <div class="kitchen__warning-item"><div class="warning-item__icon w-embed">${ICONS.warn}</div><p class="kitchen__warning-text">${allergens}</p></div>
+      </div>
+    </div>`;
+}
+
+function orderControls(dish) {
+  const qty = Math.max(1, Number(state.detailQty || 1));
+  return `
+    <div class="card__counter-container is--item">
+      <div class="counter__info dub-order-controls">
+        <div class="card__add-counter">
+          <button type="button" class="card__add-operator" data-qty="-1" aria-label="-">−</button>
+          <div class="add__item__counter">${qty}</div>
+          <button type="button" class="card__add-operator is--plus" data-qty="1" aria-label="+">+</button>
+        </div>
+        <div class="card__counter-price is--kitchen w-embed"><p class="card__counter-price is--kitchen is--price">${priceLabel(dish)}</p></div>
+      </div>
+      <button type="button" class="card__to-cart is--${dish.section}" data-add-qty="${dish.id}">${ui("addToOrder")}</button>
+    </div>`;
+}
+
+function renderDish(id) {
+  const dish = dishById(id);
+  if (!dish) {
+    replaceMenuUrl(`${BASE}/`); render();
+    return;
+  }
+  const section = sectionById(dish.section);
+  const dishes = switchDishes(dish);
+  const index = Math.max(0, dishes.findIndex((d) => d.id === dish.id));
+  const prev = dishes[(index - 1 + dishes.length) % dishes.length];
+  const next = dishes[(index + 1) % dishes.length];
+  const pairings = pairingsFor(dish);
+  const compact = compactMenu();
+  const switcher = `
+        <a href="${dishPath(prev)}" class="item-page__arrow is--${dish.section} prev-btn w-inline-block"><div class="item-page__arrow-icon w-embed">${ICONS.prev}</div></a>
+        <a href="${dishPath(next)}" class="item-page__arrow is--${dish.section} next-btn w-inline-block"><div class="item-page__arrow-icon w-embed">${ICONS.next}</div></a>
+        <div class="page-counter is--${dish.section}">
+          <div class="counter__number"><span class="counter__current">${counterLabel(index + 1)}</span><span class="counter__slash">${compact ? " / " : "/"}</span><span class="counter__all">${counterLabel(dishes.length)}</span></div>
+        </div>`;
+  const pageClass =
+    dish.section === "kitchen"
+      ? "body--is-kitchen-page"
+      : dish.section === "wine"
+        ? "body--is-wine-page"
+        : "body--is-bar-page";
+  const existingPage = document.querySelector(`.${pageClass}`);
+  const keepChrome = Boolean(
+    state.dishSwitchEnter &&
+      existingPage &&
+      existingPage.querySelector(".navbar") &&
+      existingPage.querySelector(".barba-container") &&
+      document.querySelector(".sidebar")
+  );
+  document.body.style.overflow = "hidden";
+  paintBodyBackground(dishPageBackground(dish));
+  const categoryScroll = categoryListScroll();
+  const center =
+    dish.section === "kitchen"
+      ? `${kitchenSlideHtml(prev, "prev")}${kitchenSlideHtml(dish, "current")}${kitchenSlideHtml(next, "next")}`
+      : dish.section === "wine"
+        ? `${wineSlideHtml(prev, "prev")}${wineSlideHtml(dish, "current")}${wineSlideHtml(next, "next")}`
+        : `${barSlideHtml(prev, "prev")}${barSlideHtml(dish, "current")}${barSlideHtml(next, "next")}`;
+  const backLink = `<a backtolink="catalog" href="${section.href}" class="item__to-category is--${dish.section} w-inline-block"><div class="to-main__icon w-embed">${ICONS.back}</div><p class="item__description is--kitchen">${ui("back")}</p></a>`;
+  const dishCard = `
+        <div class="item-card is--${dish.section} is--current">
+          <div class="item__info-block is--current">
+            <div class="card__left-align is--${dish.section}">
+              ${detailInfoHtml(dish)}
+            </div>
+          </div>
+          <div class="card__center-align is--${dish.section}">
+            ${center}
+            ${compact ? switcher : ""}
+          </div>
+          <div class="goes-with-container is--${dish.section}">
+            <div class="card__rigth-align is--${dish.section}">
+              ${pairingBlock(dish, pairings)}
+              ${orderControls(dish)}
+            </div>
+          </div>
+        </div>
+        ${compact ? "" : switcher}`;
+  if (keepChrome) {
+    const container = existingPage.querySelector(".barba-container");
+    container.querySelector(".item-card")?.remove();
+    container.querySelectorAll(":scope > .item-page__arrow, :scope > .page-counter").forEach((el) => el.remove());
+    container.insertAdjacentHTML("beforeend", dishCard);
+  } else {
+    document.body.className = "";
+    $("#app").innerHTML = `
+    <div class="${pageClass}">
+      ${phoneOrderHtml()}
+      ${navbar(section, false, dish.category)}
+      ${sidebar(section.id)}
+      <div class="barba-container container">
+        ${backLink}
+        ${dishCard}
+      </div>
+    </div>
+    ${searchPanel()}
+    ${orderPanel()}`;
+  }
+  if (state.dishSwitchEnter && gsapReady()) {
+    gsap.set(
+      [
+        document.querySelector(".item__info-block.is--current"),
+        document.querySelector(".card__rigth-align"),
+      ].filter(Boolean),
+      { opacity: 0, y: 18 }
+    );
+    gsap.set(document.querySelectorAll(".item-page__arrow, .page-counter"), {
+      opacity: 1,
+    });
+  }
+  document.querySelectorAll(".categories__name").forEach((el) => {
+    el.classList.toggle("is--active", el.dataset.cat === dish.category);
+    if (!keepChrome) {
+      el.addEventListener("click", () => {
+        state.group = null;
+        state.category = el.dataset.cat;
+        go(section.href);
+      });
+    }
+  });
+  const entering = state.dishSwitchEnter;
+  if (entering) setSurfaceTransitions(false);
+  applyWinePalette(dish);
+  syncSidebarToCard();
+  if (entering) {
+    const colors = dishSurfaceColors(dish);
+    if (colors) paintDishSurfaces(colors.bg, colors.arch);
+    requestAnimationFrame(() => setSurfaceTransitions(true));
+  }
+  if (!keepChrome) bindChrome();
+  bindDetailControls(dish);
+  if (!keepChrome) restoreCategoryListScroll(categoryScroll);
+  revealActiveCategory();
+  fitCardPhotos();
+  if (state.arriveFromOther) {
+    hintArrows();
+    state.arriveFromOther = false;
+  }
+  if (state.dishSwitchEnter) {
+    state.dishSwitchEnter = false;
+    enterDishContent();
+  } else {
+    revealPairings();
+  }
+}
+
+function renderSearch() {
+  state.searchOpen = true;
+  const section = sectionById("kitchen");
+  document.body.className = "";
+  document.body.style.overflow = "auto";
+  $("#app").innerHTML = `
+    <div class="body--is-categories">
+      ${navbar(section, false)}
+      ${sidebar("kitchen")}
+      <div class="categories-items">
+        <div class="list__info-container">
+          <div class="list__section-title-container"><h2 class="list__section-title">${ui("search")}</h2></div>
+        </div>
+      </div>
+    </div>
+    ${searchPanel()}
+    ${orderPanel()}`;
+  bindChrome();
+  fitCardPhotos();
+  $("#search-input")?.focus();
+}
+
+function bindChrome() {
+  const openSearch = (e) => {
+    e.preventDefault();
+    state.searchOpen = true;
+    openOverlay($("#search-panel"));
+    $("#search-input")?.focus();
+  };
+  $("#search-link")?.addEventListener("click", openSearch);
+  $("#search-link-bar")?.addEventListener("click", openSearch);
+  $("#search-close")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    closeSearch();
+  });
+  const openOrder = (e) => {
+    e.preventDefault();
+    state.orderOpen = true;
+    syncCartUi();
+    openOverlay($("#order-panel"));
+  };
+  $("#cart-link")?.addEventListener("click", openOrder);
+  $("#cart-link-bar")?.addEventListener("click", openOrder);
+  $("#order-close")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    state.orderOpen = false;
+    closeOverlay($("#order-panel"));
+  });
+  bindOrderPanel();
+  $("#search-input")?.addEventListener("input", (e) => {
+    state.query = e.target.value;
+    const keep = state.query;
+    const open = true;
+    const route = parseRoute();
+    if (route.page === "catalog") renderCatalog(route.section);
+    else if (route.page === "dish") renderDish(route.id);
+    else renderSearch();
+    state.query = keep;
+    state.searchOpen = open;
+    openOverlay($("#search-panel"));
+    const input = $("#search-input");
+    if (input) {
+      input.value = keep;
+      input.focus();
+      input.setSelectionRange(keep.length, keep.length);
+    }
+  });
+  document.querySelectorAll("[data-lang]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (state.animating || btn.dataset.lang === state.lang) return;
+      state.lang = btn.dataset.lang;
+      localStorage.setItem("dub-menu-lang", state.lang);
+      document.documentElement.lang = state.lang === "ch" ? "zh" : state.lang;
+      fadeSwap(() => render());
+    });
+  });
+  document.addEventListener("keydown", onEsc);
+}
+
+function onEsc(e) {
+  if (e.key === "Escape") {
+    state.searchOpen = false;
+    state.orderOpen = false;
+    closeOverlay($("#search-panel"));
+    closeOverlay($("#order-panel"));
+  }
+}
+
+function bindOrderPanel() {
+  document.querySelectorAll("[data-remove]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      delete state.cart[btn.dataset.remove];
+      saveCart();
+      state.orderOpen = true;
+      syncCartUi();
+    });
+  });
+  document.querySelectorAll("[data-order-qty]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      const id = btn.dataset.orderId;
+      const next = Number(state.cart[id] || 0) + Number(btn.dataset.orderQty);
+      if (next <= 0) delete state.cart[id];
+      else state.cart[id] = next;
+      saveCart();
+      state.orderOpen = true;
+      syncCartUi();
+    });
+  });
+}
+
+function refreshOrderPanel() {
+  const panel = $("#order-panel");
+  if (!panel) return;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = orderPanel();
+  const next = wrap.firstElementChild;
+  if (!next) return;
+  panel.replaceWith(next);
+  $("#order-close")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    state.orderOpen = false;
+    closeOverlay($("#order-panel"));
+  });
+  bindOrderPanel();
+  if (state.orderOpen) openOverlay($("#order-panel"));
+}
+
+function syncCartUi() {
+  const qty = String(cartQty());
+  document.querySelectorAll(".cart__item-num").forEach((el) => {
+    el.textContent = qty;
+  });
+  document.querySelectorAll("[data-add]").forEach((btn) => {
+    const n = Number(state.cart[btn.dataset.add] || 0);
+    btn.classList.toggle("is--added", n > 0);
+    btn.textContent = n ? String(n) : "+";
+  });
+  refreshOrderPanel();
+}
+
+function revealCards() {
+  requestAnimationFrame(() => {
+    document.querySelectorAll(".category__item--new").forEach((card) => card.classList.add("is-in"));
+  });
+}
+
+function samplePhotoEdge(img, letterX, letterY) {
+  try {
+    const canvas = document.createElement("canvas");
+    const size = 32;
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, size, size);
+    const { data } = ctx.getImageData(0, 0, size, size);
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let n = 0;
+    const add = (x, y) => {
+      const i = (y * size + x) * 4;
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      n += 1;
+    };
+    if (letterY >= letterX) {
+      for (let x = 0; x < size; x += 1) {
+        add(x, 0);
+        add(x, size - 1);
+      }
+    } else {
+      for (let y = 0; y < size; y += 1) {
+        add(0, y);
+        add(size - 1, y);
+      }
+    }
+    if (!n) return "";
+    return `rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`;
+  } catch {
+    return "";
+  }
+}
+
+function reflectIndex(distance, span) {
+  if (span <= 1) return 0;
+  const period = span * 2;
+  const wrapped = ((distance % period) + period) % period;
+  return wrapped < span ? wrapped : period - 1 - wrapped;
+}
+
+function paintCardPhoto(img) {
+  const box = img.parentElement;
+  if (!box || !img.naturalWidth || !img.naturalHeight) return;
+  if (box.classList.contains("is--studio") || img.classList.contains("bar-card__photo") || img.classList.contains("wine-card__photo") || img.classList.contains("kitchen-card__photo")) {
+    box.classList.remove("has--edge-fill");
+    box.querySelector(":scope > canvas.card-edge-fill")?.remove();
+    return;
+  }
+  const width = box.clientWidth;
+  const height = box.clientHeight;
+  if (!width || !height) {
+    requestAnimationFrame(() => paintCardPhoto(img));
+    return;
+  }
+  const scale = Math.min(width / img.naturalWidth, height / img.naturalHeight);
+  const drawnW = img.naturalWidth * scale;
+  const drawnH = img.naturalHeight * scale;
+  const dx = (width - drawnW) / 2;
+  const dy = (height - drawnH) / 2;
+  const letterX = Math.max(0, dx / width) * 100;
+  const letterY = Math.max(0, dy / height) * 100;
+  img.style.setProperty("--letter-x", `${letterX.toFixed(3)}%`);
+  img.style.setProperty("--letter-y", `${letterY.toFixed(3)}%`);
+  box.classList.toggle("is--letterbox-x", letterX > 0.6);
+  box.classList.toggle("is--letterbox-y", letterY > 0.6);
+  const edge = samplePhotoEdge(img, letterX, letterY);
+  if (edge) box.style.setProperty("--card-edge", edge);
+
+  try {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let canvas = box.querySelector(":scope > canvas.card-edge-fill");
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      canvas.className = "card-edge-fill";
+      canvas.setAttribute("aria-hidden", "true");
+      box.insertBefore(canvas, img);
+    }
+    const pixelW = Math.max(1, Math.round(width * dpr));
+    const pixelH = Math.max(1, Math.round(height * dpr));
+    canvas.width = pixelW;
+    canvas.height = pixelH;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, pixelW, pixelH);
+    const left = Math.round(dx * dpr);
+    const top = Math.round(dy * dpr);
+    const drawW = Math.max(1, Math.round(drawnW * dpr));
+    const drawH = Math.max(1, Math.round(drawnH * dpr));
+    ctx.drawImage(img, left, top, drawW, drawH);
+    const pixels = ctx.getImageData(0, 0, pixelW, pixelH);
+    const data = pixels.data;
+    const right = Math.min(pixelW, left + drawW);
+    const bottom = Math.min(pixelH, top + drawH);
+    const photoW = Math.max(1, right - left);
+    const photoH = Math.max(1, bottom - top);
+    const bandY = Math.max(2, Math.min(photoH, Math.round(10 * dpr)));
+    const bandX = Math.max(2, Math.min(photoW, Math.round(10 * dpr)));
+    const copy = (sx, sy, tx, ty) => {
+      const si = (sy * pixelW + sx) * 4;
+      const ti = (ty * pixelW + tx) * 4;
+      data[ti] = data[si];
+      data[ti + 1] = data[si + 1];
+      data[ti + 2] = data[si + 2];
+      data[ti + 3] = 255;
+    };
+    if (top > 0 || bottom < pixelH) {
+      for (let y = 0; y < pixelH; y += 1) {
+        if (y >= top && y < bottom) continue;
+        const srcY = y < top
+          ? top + reflectIndex(top - y, bandY)
+          : bottom - 1 - reflectIndex(y - bottom + 1, bandY);
+        for (let x = left; x < right; x += 1) copy(x, srcY, x, y);
+      }
+    }
+    if (left > 0 || right < pixelW) {
+      for (let x = 0; x < pixelW; x += 1) {
+        if (x >= left && x < right) continue;
+        const srcX = x < left
+          ? left + reflectIndex(left - x, bandX)
+          : right - 1 - reflectIndex(x - right + 1, bandX);
+        for (let y = 0; y < pixelH; y += 1) copy(srcX, y, x, y);
+      }
+    }
+    ctx.putImageData(pixels, 0, 0);
+    box.classList.add("has--edge-fill");
+  } catch {
+    box.classList.remove("has--edge-fill");
+  }
+}
+
+function fitCardPhotos() {
+  document.querySelectorAll(".category__item--new .item__image.is--bg img, .goes-with__image").forEach((img) => {
+    if (img.complete && img.naturalWidth) paintCardPhoto(img);
+    else img.addEventListener("load", () => paintCardPhoto(img), { once: true });
+  });
+}
+
+function photoFrameRect(frame) {
+  return frame.getBoundingClientRect();
+}
+
+function pointerOverPhotoFrame(card, event) {
+  return [...card.querySelectorAll(".new-item__bg")].some((frame) => {
+    if (!frame.getClientRects().length) return false;
+    const rect = photoFrameRect(frame);
+    return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+  });
+}
+
+function bindCatalogPhotoHover() {
+  document.querySelectorAll(".category__item--new").forEach((card) => {
+    const sync = (event) => {
+      card.classList.toggle("is--photo-hover", pointerOverPhotoFrame(card, event));
+    };
+    card.addEventListener("pointerenter", sync);
+    card.addEventListener("pointermove", sync);
+    card.addEventListener("pointerleave", () => card.classList.remove("is--photo-hover"));
+  });
+}
+
+window.addEventListener("resize", () => {
+  fitCardPhotos();
+});
+
+function render() {
+  const route = parseRoute();
+  document.documentElement.lang = lang() === "ch" ? "zh" : lang();
+  document.title =
+    route.page === "dish"
+      ? `${dishName(dishById(route.id)) || ui("dish")} — ${ui("brand")}`
+      : ui("pageTitle");
+  if (route.page === "home") renderHome();
+  else if (route.page === "catalog") renderCatalog(route.section);
+  else if (route.page === "dish") {
+    if (state.openDishId !== route.id) {
+      state.detailQty = 1;
+      state.openDishId = route.id;
+    }
+    renderDish(route.id);
+  } else renderSearch();
+}
+
+function pairingsFor(dish) {
+  const limit = 3;
+  if (dish.section === "kitchen") {
+    return (dish.pairingIds || [])
+      .map((id) => dishById(id))
+      .filter((item) => item && (item.section === "bar" || item.section === "wine"))
+      .slice(0, limit);
+  }
+  if (dish.section === "wine") {
+    const wines = sectionById("wine")?.dishes || [];
+    const same = wines.filter((item) => item.id !== dish.id && item.category === dish.category);
+    const pool = same.length ? same : wines.filter((item) => item.id !== dish.id);
+    const start = Math.max(0, wines.findIndex((item) => item.id === dish.id));
+    const rotated = pool.slice(start % Math.max(pool.length, 1)).concat(pool.slice(0, start % Math.max(pool.length, 1)));
+    return rotated.slice(0, limit);
+  }
+  const kitchen = sectionById("kitchen")?.dishes || [];
+  return kitchen.filter((item) => (item.pairingIds || []).includes(dish.id)).slice(0, limit);
+}
+
+function pairingPlaceholder(item) {
+  if (item.section === "wine") return ui("wine");
+  if (item.section === "bar") return ui("bar");
+  return ui("dishPhoto");
+}
+
+function pairingTitle(dish) {
+  if (dish.section === "bar") return ui("pairingBar");
+  if (dish.section === "wine") return ui("pairingWine");
+  return ui("pairing");
+}
+
+function pairingPreview(item) {
+  const src = item.photo || "";
+  const bg = studioBg(item);
+  if (!src) return `<div class="goes-with__image-container is--studio" style="${studioStyle(bg)}"></div>`;
+  const fit = "contain";
+  const studio = " is--studio";
+  return `<div class="goes-with__image-container${studio}"${cardPhotoStyle(src, `;${studioStyle(bg)};--card-edge:${bg}`)}><img class="goes-with__image${item.section === "kitchen" ? " is--kitchen" : ""}" src="${dubAsset(src)}" alt="" style="object-fit:${fit}"></div>`;
+}
+
+function pairingBlock(dish, pairings) {
+  if (!pairings.length) return "";
+  const right = dish.section === "bar";
+  const cards = pairings
+    .map((item) => {
+      const preview = pairingPreview(item);
+      const info = `
+          <div class="goes-with__info is--${dish.section}${right ? " is--right" : ""} item-parent">
+            <p>${dishName(item)}</p>
+            <div class="goes-with__price-container"><div class="goes-with__price is--${dish.section} w-embed"><p class="goes-with__price is--${dish.section} is--price">${priceLabel(item)}</p></div>${plusBtn(item.id)}</div>
+          </div>`;
+      return `
+        <div class="goes-with__card is--current${right ? " is--right" : ""}">
+          ${right ? `${info}${preview}` : `${preview}${info}`}
+          <a href="${dishPath(item)}" class="goes-with__link w-inline-block"></a>
+        </div>`;
+    })
+    .join("");
+  return `<div class="item-card__goes-with"><h2 class="goes-with__title">${pairingTitle(dish)}</h2><div class="dub-pairing-row">${cards}</div></div>`;
+}
+
+function bindDetailControls() {
+  // Quantity and add stay on a document listener so every slide keeps them active.
+}
+
+function changeDetailQty(delta) {
+  const next = Math.max(1, Number(state.detailQty || 1) + Number(delta || 0));
+  state.detailQty = next;
+  const counter = document.querySelector(".add__item__counter");
+  if (counter) counter.textContent = String(next);
+}
+
+function addDetailToCart(id) {
+  if (!id) return;
+  state.cart[id] = Number(state.cart[id] || 0) + Math.max(1, Number(state.detailQty || 1));
+  saveCart();
+  syncCartUi();
+}
+
+function gsapReady() {
+  return typeof window.gsap !== "undefined";
+}
+
+function ensureEases() {
+  if (!gsapReady() || !window.CustomEase) return;
+  gsap.registerPlugin(CustomEase);
+  if (!CustomEase.get("dubIn")) CustomEase.create("dubIn", "M0,0,C0.2,0,0.4,0.8,1,1");
+  if (!CustomEase.get("dubOut")) CustomEase.create("dubOut", "M0,0,C0.6,0,0.8,0.2,1,1");
+}
+
+function hintArrows() {
+  if (!gsapReady()) return;
+  const prev = document.querySelector(".item-page__arrow.prev-btn");
+  const next = document.querySelector(".item-page__arrow.next-btn");
+  if (prev) gsap.from(prev, { x: -15, duration: 0.8, repeat: 4, yoyo: true, ease: "linear" });
+  if (next) gsap.from(next, { x: 15, duration: 0.8, repeat: 4, yoyo: true, ease: "linear" });
+}
+
+function revealPairings() {
+  if (!gsapReady()) return;
+  const left = document.querySelector(".card__left-align");
+  const right = document.querySelector(".card__rigth-align");
+  const cards = document.querySelectorAll(".goes-with__card.is--current");
+  const images = document.querySelectorAll(".goes-with__card.is--current .goes-with__image, .goes-with__card.is--current .goes-with__image-container");
+  if (left) gsap.set(left, { opacity: 1, clearProps: "transform" });
+  if (right) gsap.set(right, { opacity: 1, clearProps: "transform" });
+  if (cards.length) gsap.set(cards, { opacity: 1 });
+  if (images.length) gsap.set(images, { scale: 1 });
+}
+
+function enterDishContent() {
+  if (!gsapReady()) {
+    state.animating = false;
+    return;
+  }
+  ensureEases();
+  const nodes = [
+    document.querySelector(".item__info-block.is--current"),
+    document.querySelector(".card__rigth-align"),
+  ].filter(Boolean);
+  gsap.set(document.querySelectorAll(".item-page__arrow, .page-counter"), {
+    opacity: 1,
+  });
+  if (!nodes.length) {
+    state.animating = false;
+    return;
+  }
+  gsap.fromTo(
+    nodes,
+    { opacity: 0, y: 18 },
+    {
+      opacity: 1,
+      y: 0,
+      duration: 1,
+      ease: "dubIn",
+      onComplete() {
+        gsap.set(nodes, { clearProps: "transform" });
+        state.animating = false;
+      },
+    }
+  );
+}
+
+function switchDish(url, side) {
+  if (state.animating) return;
+  const route = parseRoute();
+  const current = dishById(route.id);
+  const nextId = decodeURIComponent(url.split("/").pop() || "");
+  const incoming = dishById(nextId);
+  if (!current || !incoming || !gsapReady()) {
+    go(url, true);
+    return;
+  }
+  state.animating = true;
+  ensureEases();
+  tweenDishBackground(incoming, 1);
+  const width = slideShift();
+  const dir = side === "prev" ? 1 : -1;
+  const info = document.querySelector(".item__info-block.is--current");
+  const right = document.querySelector(`.card__rigth-align.is--${current.section}`);
+  const tl = gsap.timeline({
+    onComplete() {
+      pushMenuUrl(url);
+      state.detailQty = 1;
+      state.dishSwitchEnter = true;
+      render();
+    },
+  });
+  if (info) tl.to(info, { opacity: 0, duration: 0.5 }, 0);
+  if (compactMenu()) {
+    const incomingSlide = document.querySelector(
+      `.bar__image-container.is--${side}, .wine__image-container.is--${side}, .kitchen__image-container.is--${side}`
+    );
+    if (incomingSlide) tl.set(incomingSlide, { opacity: 1 }, 0);
+  }
+  if (right) tl.to(right, { opacity: 0, duration: 0.5 }, 0);
+
+  if (current.section === "bar") {
+    const currentImg = document.querySelector(".bar__image-container.is--current");
+    const incomingImg = document.querySelector(`.bar__image-container.is--${side}`);
+    if (incomingImg) {
+      tl.to(incomingImg, { x: 0, duration: 1 }, 0);
+      tl.to(incomingImg, { scale: 1.7, duration: 0.3 }, 0);
+      tl.to(incomingImg, { scale: 1, duration: 0.7 }, 0.3);
+    }
+    if (currentImg) tl.to(currentImg, { scale: 1, x: dir * width, duration: 1 }, 0);
+  } else if (current.section === "wine") {
+    const incomingBg = document.querySelector(`.wine__image-container.is--${side}`);
+    const currentBg = document.querySelector(".wine__image-container.is--current");
+    if (incomingBg) tl.to(incomingBg, { x: 0, duration: 1 }, 0);
+    if (currentBg) tl.to(currentBg, { x: dir * width, duration: 1 }, 0);
+  } else {
+    // The arch stays put. Only the plate photo turns and slides inside it,
+    // while the arch color fades the way the bar and wine pages already do.
+    const photos = document.querySelectorAll(".kitchen__image");
+    const incomingPhoto = document.querySelector(`.kitchen__image.is--${side}`);
+    const currentPhoto = document.querySelector(".kitchen__image.is--current");
+    if (photos.length) tl.to(photos, { rotate: side === "prev" ? 720 : -720, duration: 1, ease: "circ.out" }, 0);
+    if (incomingPhoto) tl.to(incomingPhoto, { x: 0, scale: 1, duration: 1 }, 0);
+    if (currentPhoto) tl.to(currentPhoto, { x: dir * width, duration: 1 }, 0);
+  }
+  tl.to({}, { duration: 0.01 }, 1);
+}
+
+function pageFade(update, targetBg) {
+  const app = $("#app");
+  if (!gsapReady() || !app) {
+    if (targetBg) paintBodyBackground(targetBg);
+    update();
+    return;
+  }
+  state.animating = true;
+  if (targetBg) paintBodyBackground(targetBg);
+  gsap.to(app, {
+    opacity: 0,
+    duration: 0.5,
+    onComplete() {
+      update();
+      const next = $("#app");
+      gsap.fromTo(next, { opacity: 0 }, { opacity: 1, duration: 0.5, delay: 0.5, onComplete() { state.animating = false; } });
+    },
+  });
+}
+
+function dishIdFromUrl(url) {
+  let path = String(url || "").split("?")[0].replace(/\/+$/, "");
+  if (path.startsWith("#")) path = path.slice(1);
+  const parts = path.split("/").filter(Boolean);
+  const head = parts[0] === "menu" ? parts.slice(1) : parts;
+  if (["meals", "drinks", "wines"].includes(head[0]) && head[1]) {
+    return decodeURIComponent(head.slice(1).join("/"));
+  }
+  return null;
+}
+
+function go(url, instant = false) {
+  state.searchOpen = false;
+  const current = parseRoute();
+  const nextId = dishIdFromUrl(url);
+  if (!instant && current.page === "dish" && nextId) {
+    const from = dishById(current.id);
+    const to = dishById(nextId);
+    if (from && to && from.section === to.section) {
+      const dishes = switchDishes(from);
+      const i = dishes.findIndex((d) => d.id === from.id);
+      const j = dishes.findIndex((d) => d.id === to.id);
+      const side = (j === (i + 1) % dishes.length || (i === dishes.length - 1 && j === 0)) ? "next" : "prev";
+      switchDish(url, side);
+      return;
+    }
+  }
+  if (!instant && current.page !== "dish" && nextId) state.arriveFromOther = true;
+  if (instant) {
+    pushMenuUrl(url);
+    render();
+    return;
+  }
+  pageFade(() => {
+    pushMenuUrl(url);
+    if (nextId) state.detailQty = 1;
+    render();
+  }, backgroundForUrl(url));
+}
+
+document.addEventListener("click", (e) => {
+  const qtyBtn = e.target.closest("[data-qty]");
+  if (qtyBtn?.closest(".card__add-counter")) {
+    e.preventDefault();
+    changeDetailQty(qtyBtn.dataset.qty);
+    return;
+  }
+  const addQty = e.target.closest("[data-add-qty]");
+  if (addQty) {
+    e.preventDefault();
+    addDetailToCart(addQty.dataset.addQty);
+    return;
+  }
+  const add = e.target.closest("[data-add]");
+  if (add) {
+    e.preventDefault();
+    e.stopPropagation();
+    const id = add.dataset.add;
+    state.cart[id] = Number(state.cart[id] || 0) + 1;
+    saveCart();
+    syncCartUi();
+    return;
+  }
+  const a = e.target.closest("a");
+  if (!a) return;
+  const href = a.getAttribute("href") || "";
+  if (!(href.startsWith("/menu") || href.startsWith("#/"))) return;
+  if (a.id === "search-link" || a.id === "search-link-bar" || a.id === "cart-link" || a.id === "cart-link-bar") return;
+  e.preventDefault();
+  if (menuUrl(href) === currentHref() || href === currentHref()) return;
+  if (state.animating) return;
+  go(href);
+});
+
+window.addEventListener("popstate", () => {
+  state.searchOpen = false;
+  pageFade(() => render());
+});
+window.addEventListener("hashchange", () => {
+  if (!DUB_TILDA) return;
+  state.searchOpen = false;
+  pageFade(() => render());
+});
+
+let swipeStartX = 0;
+let swipeStartY = 0;
+document.addEventListener(
+  "touchstart",
+  (event) => {
+    const touch = event.changedTouches[0];
+    swipeStartX = touch.clientX;
+    swipeStartY = touch.clientY;
+  },
+  { passive: true }
+);
+document.addEventListener(
+  "touchend",
+  (event) => {
+    if (!compactMenu() || state.animating || parseRoute().page !== "dish") return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - swipeStartX;
+    const dy = touch.clientY - swipeStartY;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+    const button = document.querySelector(dx < 0 ? ".next-btn" : ".prev-btn");
+    if (button) button.click();
+  },
+  { passive: true }
+);
+
+window.matchMedia("(max-width: 1023px)").addEventListener("change", () => {
+  if (state.data) render();
+});
+
+Promise.all([
+  fetch(dubFile("data/menu-data.json")).then((r) => r.json()),
+  fetch(dubFile("data/menu-i18n.json"))
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null),
+])
+  .then(([data, i18n]) => {
+    state.data = remapAssets(data);
+    state.i18n = i18n;
+    render();
+  })
+  .catch((err) => {
+    console.error(err);
+    $("#app").innerHTML = `<p class="dub-empty">${ui("loadError")}</p>`;
+  });
