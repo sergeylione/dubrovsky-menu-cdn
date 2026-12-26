@@ -777,7 +777,7 @@ function searchPanel() {
         <h2 class="dub-search__title">${ui("search")}</h2>
         <button type="button" class="dub-search__close" id="search-close">${ui("close")}</button>
       </div>
-      <input id="search-input" type="search" placeholder="${ui("searchPlaceholder")}" value="${state.query.replace(/"/g, """)}" />
+      <input id="search-input" type="search" placeholder="${ui("searchPlaceholder")}" value="${state.query.replace(/"/g, "\x26quot;")}" />
       <div class="dub-search__results">${list}</div>
     </div>`;
 }
