@@ -66,8 +66,10 @@ function currentHref() {
 function pushMenuUrl(url) {
   const next = menuUrl(url);
   if (DUB_TILDA) {
-    if (location.hash !== next) location.hash = next;
-    else history.replaceState({}, "", location.pathname + location.search + next);
+    const full = location.pathname + location.search + next;
+    if (location.hash !== next) history.pushState({}, "", full);
+    else history.replaceState({}, "", full);
+    lastNavHref = currentHref();
     return;
   }
   history.pushState({}, "", next);
@@ -775,7 +777,7 @@ function searchPanel() {
         <h2 class="dub-search__title">${ui("search")}</h2>
         <button type="button" class="dub-search__close" id="search-close">${ui("close")}</button>
       </div>
-      <input id="search-input" type="search" placeholder="${ui("searchPlaceholder")}" value="${state.query.replace(/"/g, "&quot;")}" />
+      <input id="search-input" type="search" placeholder="${ui("searchPlaceholder")}" value="${state.query.replace(/"/g, """)}" />
       <div class="dub-search__results">${list}</div>
     </div>`;
 }
@@ -2149,14 +2151,18 @@ document.addEventListener("click", (e) => {
   go(href);
 });
 
-window.addEventListener("popstate", () => {
+let lastNavHref = "";
+function handleBrowserNav() {
+  const href = currentHref();
+  if (href === lastNavHref) return;
+  lastNavHref = href;
   state.searchOpen = false;
-  pageFade(() => render());
-});
+  pageFade(() => render(), backgroundForUrl(href));
+}
+window.addEventListener("popstate", handleBrowserNav);
 window.addEventListener("hashchange", () => {
   if (!DUB_TILDA) return;
-  state.searchOpen = false;
-  pageFade(() => render());
+  handleBrowserNav();
 });
 
 let swipeStartX = 0;
