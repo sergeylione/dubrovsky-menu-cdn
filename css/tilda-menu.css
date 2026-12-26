@@ -11,7 +11,7 @@
   src: url("../fonts/CSTM_Xprmntl_02_Ital.woff") format("woff");
   font-weight: 400;
   font-style: italic;
-  font-display: optional;
+  font-display: swap;
 }
 
 @font-face {
@@ -19,7 +19,7 @@
   src: url("../fonts/munterra-400.woff") format("woff"), url("../fonts/munterra-400.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
-  font-display: optional;
+  font-display: swap;
 }
 
 @font-face {
@@ -2254,7 +2254,7 @@ textarea.w-input, textarea.w-select {
   src: url("../fonts/CSTM_Xprmntl_02_Ital.woff") format("woff");
   font-weight: 400;
   font-style: italic;
-  font-display: optional;
+  font-display: swap;
 }
 
 @font-face {
@@ -2262,7 +2262,7 @@ textarea.w-input, textarea.w-select {
   src: url("../fonts/munterra-400.woff") format("woff"), url("../fonts/munterra-400.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
-  font-display: optional;
+  font-display: swap;
 }
 
 @font-face {
@@ -11977,3 +11977,276 @@ body:has(#app),
 body:has(.dub-qr-menu) {
   overflow-y: visible !important;
 }
+
+/* === CA-16: surgical phone fixes (arch centering, bar characteristics, pinned back+order, home letters, fixed sidebar) === */
+
+/* 5. Fixed sidebar on desktop and tablet (Tilda wrappers break position: sticky). */
+@media screen and (min-width: 1024px) {
+  #app .sidebar,
+  .dub-qr-menu .sidebar,
+  .body--is-categories > .sidebar,
+  .body--is-kitchen-page > .sidebar,
+  .body--is-bar-page > .sidebar,
+  .body--is-wine-page > .sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 176px !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    z-index: 40 !important;
+  }
+  #app > .body--is-categories,
+  #app > .body--is-kitchen-page,
+  #app > .body--is-bar-page,
+  #app > .body--is-wine-page {
+    padding-left: 176px !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  #app .sidebar,
+  .dub-qr-menu .sidebar,
+  .body--is-categories > .sidebar,
+  .body--is-kitchen-page > .sidebar,
+  .body--is-bar-page > .sidebar,
+  .body--is-wine-page > .sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 92px !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    z-index: 40 !important;
+  }
+  #app > .body--is-categories,
+  #app > .body--is-kitchen-page,
+  #app > .body--is-bar-page,
+  #app > .body--is-wine-page {
+    padding-left: 92px !important;
+    box-sizing: border-box !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .body--is-categories > .navbar,
+  .body--is-categories > .categories-items,
+  .body--is-kitchen-page > .barba-container,
+  .body--is-bar-page > .barba-container,
+  .body--is-wine-page > .barba-container {
+    grid-column: 1 !important;
+  }
+}
+
+/* 4. Mobile/tablet home letters: exact desktop display font, fully visible; no right-edge sliver. */
+@media screen and (max-width: 1023px) {
+  html,
+  body {
+    overflow-x: hidden !important;
+  }
+  .dub-qr-menu,
+  .dub-qr-menu .main,
+  .dub-phone-home,
+  .dub-phone-home__bands,
+  .dub-phone-band {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .dub-phone-band__letter {
+    font-family: "Cstm xprmntl 02", serif !important;
+    font-style: italic !important;
+    font-weight: 400 !important;
+    font-size: 112px !important;
+    line-height: 1 !important;
+    letter-spacing: 0 !important;
+    right: 14px !important;
+    bottom: auto !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  html,
+  body,
+  .dub-qr-menu,
+  #app {
+    overflow-x: hidden !important;
+  }
+
+  /* Catalog: remove the empty gap under the section title (above the divider). */
+  .body--is-categories .list__section-title {
+    margin-bottom: 0 !important;
+  }
+  .body--is-categories .list__info-container,
+  .body--is-categories .list__section-title-container {
+    padding-bottom: 12px !important;
+  }
+
+  /* 1. Center the existing rounded arch with the glass/bottle. */
+  .body--is-bar-page .item-card .card__center-align.is--bar,
+  .body--is-wine-page .item-card .card__center-align.is--wine {
+    margin-left: auto !important;
+    margin-right: auto !important;
+    margin-inline: auto !important;
+    align-self: center !important;
+  }
+
+  /* 2. Bar characteristics: smaller diamonds, aligned columns, no overlap with labels. */
+  .body--is-bar-page .item__grade-item.is--bar,
+  .body--is-kitchen-page .item__grade-item.is--bar {
+    display: grid !important;
+    grid-template-columns: 130px auto !important;
+    justify-content: start !important;
+    align-items: center !important;
+    column-gap: 12px !important;
+    width: auto !important;
+    max-width: 100% !important;
+    margin-bottom: 12px !important;
+  }
+  .item__grade-item.is--bar .grade__stars,
+  .item__grade-item.is--bar .grade__stars.is--bar {
+    display: flex !important;
+    column-gap: 12px !important;
+    grid-column-gap: 12px !important;
+    gap: 12px !important;
+    margin: 0 !important;
+    justify-content: flex-start !important;
+  }
+  .item__grade-item.is--bar .grade__star-icon {
+    width: 11px !important;
+    height: 11px !important;
+    flex: 0 0 11px !important;
+  }
+
+  /* Wine grades: keep original boxes, just stop labels colliding with diamonds. */
+  .body--is-wine-page .item__grade-item:not(.is--bar) {
+    align-items: center !important;
+    gap: 12px !important;
+    column-gap: 12px !important;
+  }
+  .body--is-wine-page .item__grade-item:not(.is--bar) .item__grade-label {
+    flex: 0 0 auto !important;
+    margin-right: 12px !important;
+  }
+  .body--is-wine-page .item__grade-item:not(.is--bar) .grade__stars {
+    column-gap: 10px !important;
+    grid-column-gap: 10px !important;
+    gap: 10px !important;
+    margin-left: auto !important;
+    flex: 0 0 auto !important;
+  }
+
+  /* 3. Pin "Вернуться в каталог" (top-left) together with "Заказ" (top-right). */
+  .body--is-kitchen-page .barba-container.container,
+  .body--is-bar-page .barba-container.container,
+  .body--is-wine-page .barba-container.container {
+    padding-top: 48px !important;
+  }
+  .body--is-kitchen-page .item__to-category,
+  .body--is-bar-page .item__to-category,
+  .body--is-wine-page .item__to-category {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    z-index: 60 !important;
+    height: 48px !important;
+    margin: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    align-items: center !important;
+    box-sizing: border-box !important;
+  }
+  .body--is-kitchen-page .dub-phone-order,
+  .body--is-bar-page .dub-phone-order,
+  .body--is-wine-page .dub-phone-order {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    z-index: 61 !important;
+    height: 48px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    padding: 0 16px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .body--is-kitchen-page::before,
+  .body--is-bar-page::before,
+  .body--is-wine-page::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 48px;
+    background: inherit;
+    z-index: 55;
+    pointer-events: none;
+  }
+}
+
+
+/* CA-16 wine phone: compact facts, grade boxes stacked so diamonds stay inside */
+@media screen and (max-width: 767px) {
+  .body--is-wine-page .wine__facts {
+    row-gap: 0 !important;
+    grid-row-gap: 0 !important;
+    gap: 0 !important;
+  }
+  .body--is-wine-page .wine__fact-item {
+    padding: 12px 0 !important;
+    align-items: baseline !important;
+    white-space: normal !important;
+    gap: 16px !important;
+  }
+  .body--is-wine-page .wine__fact {
+    margin-top: 0 !important;
+  }
+
+  .body--is-wine-page .item__grades {
+    display: flex !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+  .body--is-wine-page .item__grades .item__grade-item,
+  .body--is-wine-page .item__grades .item__grade-item.is--wide {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 14px 16px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+  .body--is-wine-page .item__grades .item__grade-label {
+    flex: 0 1 auto !important;
+    margin: 0 12px 0 0 !important;
+    height: auto !important;
+  }
+  .body--is-wine-page .item__grades .grade__stars {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    gap: 10px !important;
+    column-gap: 10px !important;
+    grid-column-gap: 10px !important;
+    margin: 0 0 0 auto !important;
+  }
+  .body--is-wine-page .item__grades .grade__star-icon {
+    width: 11px !important;
+    height: 11px !important;
+    flex: 0 0 11px !important;
+  }
+}
+
