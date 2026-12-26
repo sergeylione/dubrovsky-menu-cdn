@@ -918,7 +918,7 @@ function phoneHomeHtml() {
       + '</a>';
   }).join("");
   return '<div class="dub-phone-home">'
-    + '<a href="' + BASE + '/" class="dub-phone-home__crest" aria-label="Дубровский"><span class="dub-mobile-brand__sig" aria-hidden="true"></span></a>'
+    + '<a href="/" class="dub-phone-home__crest" aria-label="Дубровский">' + heroLogo() + '</a>'
     + '<div class="dub-phone-home__bands">' + bands + '</div>'
     + '</div>';
 }

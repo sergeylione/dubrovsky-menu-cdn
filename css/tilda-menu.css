@@ -12386,14 +12386,6 @@ body:has(.dub-qr-menu) {
   }
 }
 
-@media screen and (max-width: 767px) {
-  /* Odd last card in the 2-column phone grid: centre it. */
-  .category__list.is--recommended.is--new > .category__item--new:last-child:nth-child(odd) {
-    grid-column: 1 / -1 !important;
-    justify-self: center !important;
-    width: calc((100% - 12px) / 2) !important;
-  }
-}
 
 /* Catalog rows share 4 tracks (photo / title / description / price) so descriptions start on one line. */
 @supports (grid-template-rows: subgrid) {
@@ -12480,9 +12472,6 @@ body:has(.dub-qr-menu) {
     gap: 16px !important;
     column-gap: 16px !important;
     row-gap: 0 !important;
-  }
-  .body--is-categories .category__list.is--recommended.is--new > .category__item--new:last-child:nth-child(odd) {
-    width: calc((100% - 16px) / 2) !important;
   }
   .body--is-categories .new-item__bg,
   .body--is-categories .new-item__bg.item-bg-parent.is--new,
@@ -12695,5 +12684,110 @@ body:has(.dub-qr-menu) {
   .dub-phone-band__letter {
     transform: none !important;
     top: -4% !important;
+  }
+}
+
+/* ===== ca18-logo: full Dubrovsky logo on the phone home cream bar; larger compact wordmark in the phone header ===== */
+@media screen and (max-width: 767px) {
+  /* Home: portrait + calligraphic wordmark + "рестобар", centred and prominent in the cream top area. */
+  .dub-phone-home__crest {
+    justify-content: center !important;
+    align-items: center !important;
+    padding: 18px 16px 16px !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  .dub-phone-home__crest img.dub-logo-full,
+  .dub-phone-home__crest img {
+    display: block;
+    width: auto !important;
+    height: 128px !important;
+    max-width: 80vw !important;
+    object-fit: contain;
+  }
+
+  /* Compact header (catalog, search, item cards): wordmark only, larger and crisp. */
+  .dub-qr-menu .dub-mobile-brand,
+  #app .dub-mobile-brand,
+  .dub-mobile-brand {
+    --dub-brand-h: 45px;
+  }
+  .dub-mobile-brand__sig {
+    width: 158px;
+    height: 23.2px;
+  }
+  .body--is-categories > .dub-section-bar {
+    top: var(--dub-brand-h, 45px) !important;
+  }
+  .body--is-categories > .navbar {
+    top: calc(var(--dub-brand-h, 45px) + 48px) !important;
+  }
+  .body--is-kitchen-page .barba-container.container,
+  .body--is-bar-page .barba-container.container,
+  .body--is-wine-page .barba-container.container {
+    padding-top: calc(var(--dub-brand-h, 45px) + 48px) !important;
+  }
+  .body--is-kitchen-page .item__to-category,
+  .body--is-bar-page .item__to-category,
+  .body--is-wine-page .item__to-category,
+  .body--is-kitchen-page .dub-phone-order,
+  .body--is-bar-page .dub-phone-order,
+  .body--is-wine-page .dub-phone-order {
+    top: var(--dub-brand-h, 45px) !important;
+  }
+  .body--is-kitchen-page::before,
+  .body--is-bar-page::before,
+  .body--is-wine-page::before {
+    height: calc(var(--dub-brand-h, 45px) + 48px) !important;
+  }
+}
+
+/* ===== ca18-pair: phone «С чем сочетается» cards — larger, readable name, price and + (kitchen, bar, wine) ===== */
+@media screen and (max-width: 767px) {
+  .body--is-kitchen-page .goes-with__card .goes-with__info p,
+  .body--is-bar-page .goes-with__card .goes-with__info p,
+  .body--is-wine-page .goes-with__card .goes-with__info p {
+    font-size: 19px !important;
+    line-height: 1.25 !important;
+    opacity: 1 !important;
+  }
+  .body--is-kitchen-page .goes-with__card .goes-with__price,
+  .body--is-bar-page .goes-with__card .goes-with__price,
+  .body--is-wine-page .goes-with__card .goes-with__price,
+  .body--is-kitchen-page .goes-with__card .goes-with__price.is--price,
+  .body--is-bar-page .goes-with__card .goes-with__price.is--price,
+  .body--is-wine-page .goes-with__card .goes-with__price.is--price {
+    font-size: 21px !important;
+    line-height: 1.15 !important;
+    opacity: 1 !important;
+  }
+  .body--is-kitchen-page .goes-with__card .dub-plus,
+  .body--is-bar-page .goes-with__card .dub-plus,
+  .body--is-wine-page .goes-with__card .dub-plus {
+    font-size: 30px !important;
+    line-height: 1 !important;
+    min-width: 40px !important;
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .body--is-kitchen-page .goes-with__card .dub-plus.is--added,
+  .body--is-bar-page .goes-with__card .dub-plus.is--added,
+  .body--is-wine-page .goes-with__card .dub-plus.is--added {
+    font-size: 18px !important;
+  }
+  .body--is-kitchen-page .goes-with__card,
+  .body--is-bar-page .goes-with__card,
+  .body--is-wine-page .goes-with__card {
+    min-height: 140px !important;
+  }
+  .body--is-kitchen-page .goes-with__card .goes-with__image-container,
+  .body--is-bar-page .goes-with__card .goes-with__image-container,
+  .body--is-wine-page .goes-with__card .goes-with__image-container {
+    height: auto !important;
+    min-height: 140px !important;
   }
 }
