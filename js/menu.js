@@ -918,9 +918,15 @@ function phoneHomeHtml() {
       + '</a>';
   }).join("");
   return '<div class="dub-phone-home">'
-    + '<a href="' + BASE + '/" class="dub-phone-home__crest" aria-label="Dubrovsky">' + heroLogo() + '</a>'
+    + '<a href="' + BASE + '/" class="dub-phone-home__crest" aria-label="Дубровский"><span class="dub-mobile-brand__sig" aria-hidden="true"></span></a>'
     + '<div class="dub-phone-home__bands">' + bands + '</div>'
     + '</div>';
+}
+
+function mobileBrandHeaderHtml() {
+  // Compact phone header: official calligraphic "Дубровский" wordmark (mask of sig PNG, no portrait).
+  // Same target as the desktop sidebar logo (href="/" -> main site page).
+  return '<a href="/" class="dub-mobile-brand" aria-label="Дубровский"><span class="dub-mobile-brand__sig" aria-hidden="true"></span></a>';
 }
 
 function phoneOrderHtml() {
@@ -1009,6 +1015,7 @@ function renderCatalog(sectionId) {
   paintBodyBackground("#131312");
   $("#app").innerHTML = `
     <div class="body--is-categories">
+      ${mobileBrandHeaderHtml()}
       ${sectionBarHtml(section.id)}
       ${navbar(section, true)}
       ${sidebar(section.id)}
@@ -1210,6 +1217,13 @@ function archPhoto(dish) {
 }
 
 function slideShift() {
+  // Desktop: the centre arch column is 26.8056vw wide, so the outgoing slide travels exactly one arch width.
+  // Phone: the arch is ~78-92vw wide, so use the arch width itself to keep the same desktop motion.
+  if (phoneMenu()) {
+    const arch = document.querySelector(".card__center-align");
+    const w = arch ? arch.getBoundingClientRect().width : 0;
+    if (w > 0) return w;
+  }
   return window.innerWidth * 0.26805555555555554;
 }
 
@@ -1342,7 +1356,7 @@ function localizeUnits(value) {
   return raw.replace(/(^|[\d\s\/.,])(мл|кг|шт|л|г)(?![а-яё])/gi, (m, pre, unit) => pre + map[unit.toLowerCase()]);
 }
 
-function detailInfoHtml(dish) {
+function detailInfoHtml(dish, orderHtml = "") {
   const allergens = (dish.allergens || []).length ? dish.allergens.map(allergenLabel).join(", ") : ui("no");
   const veg = dish.vegetarian === true ? ui("yes") : ui("no");
   if (dish.section === "wine") {
@@ -1350,7 +1364,7 @@ function detailInfoHtml(dish) {
     return `
       <h1 class="item__name is--wine">${dishName(dish)}</h1>
       <p class="item__description is--kitchen">${dishDesc(dish)}</p>
-      <div class="item__info-container is--wine">
+      ${orderHtml}<div class="item__info-container is--wine">
         <div class="wine__facts">
           ${traits.facts.map(([label, value]) => `<div class="wine__fact-item"><p class="wine__fact-label">${label}</p><p class="wine__fact">${value}</p></div>`).join("")}
         </div>
@@ -1371,7 +1385,7 @@ function detailInfoHtml(dish) {
     return `
       <h1 class="item__name is--bar">${dishName(dish)}</h1>
       ${dishDesc(dish) && dishDesc(dish) !== dishComposition(dish) ? `<p class="item__description is--kitchen">${dishDesc(dish)}</p>` : ""}
-      <div class="item__info-container">
+      ${orderHtml}<div class="item__info-container">
         <div class="item__info"><h2 class="item__info-title is--bar">${ui("composition")}</h2><p class="item__description is--bar">${dishComposition(dish)}</p></div>
         <div class="item__info is--volume"><h2 class="item__info-title is--bar">${ui("volume")}</h2><p class="item__description is--bar">${dish.volume ? localizeUnits(dish.volume) : "—"}</p></div>
         <div class="item__info">
@@ -1392,7 +1406,7 @@ function detailInfoHtml(dish) {
     return `
       <h1 class="item__name is--bar">${dishName(dish)}</h1>
       <p class="item__description is--kitchen">${dishDesc(dish)}</p>
-      <div class="item__info-container">
+      ${orderHtml}<div class="item__info-container">
         ${dish.composition || dish.description ? `<div class="item__info"><h2 class="item__info-title is--bar">${ui("composition")}</h2><p class="item__description is--bar">${dishComposition(dish)}</p></div>` : ""}
         <div class="item__info is--volume"><h2 class="item__info-title is--bar">${ui("volume")}</h2><p class="item__description is--bar">${dish.volume ? localizeUnits(dish.volume) : "—"}</p></div>
       </div>`;
@@ -1400,7 +1414,7 @@ function detailInfoHtml(dish) {
   return `
     <h1 class="item__name is--kitchen">${dishName(dish)}</h1>
     <p class="item__description is--kitchen">${dishDesc(dish)}</p>
-    <div class="item__info-container">
+    ${orderHtml}<div class="item__info-container">
       <div class="item__info"><h2 class="item__info-title is--bar">${ui("composition")}</h2><p class="item__description is--bar">${dishComposition(dish)}</p></div>
       <div class="item__info"><h2 class="item__info-title is--bar">${ui("weight")}</h2><p class="item__description is--bar">${dish.weight ? `${dish.weight} ${ui("grams")}` : "—"}</p></div>
       <div class="kitchen__values-info">
@@ -1480,17 +1494,18 @@ function renderDish(id) {
         <div class="item-card is--${dish.section} is--current">
           <div class="item__info-block is--current">
             <div class="card__left-align is--${dish.section}">
-              ${detailInfoHtml(dish)}
+              ${detailInfoHtml(dish, phoneMenu() ? orderControls(dish) : "")}
             </div>
           </div>
           <div class="card__center-align is--${dish.section}">
             ${center}
-            ${compact ? switcher : ""}
+            ${compact && !phoneMenu() ? switcher : ""}
           </div>
+          ${phoneMenu() ? `<div class="dub-phone-switcher">${switcher}</div>` : ""}
           <div class="goes-with-container is--${dish.section}">
             <div class="card__rigth-align is--${dish.section}">
               ${pairingBlock(dish, pairings)}
-              ${orderControls(dish)}
+              ${phoneMenu() ? "" : orderControls(dish)}
             </div>
           </div>
         </div>
@@ -1504,6 +1519,7 @@ function renderDish(id) {
     document.body.className = "";
     $("#app").innerHTML = `
     <div class="${pageClass}">
+      ${mobileBrandHeaderHtml()}
       ${phoneOrderHtml()}
       ${navbar(section, false, dish.category)}
       ${sidebar(section.id)}
@@ -1570,6 +1586,7 @@ function renderSearch() {
   document.body.style.overflow = "auto";
   $("#app").innerHTML = `
     <div class="body--is-categories">
+      ${mobileBrandHeaderHtml()}
       ${navbar(section, false)}
       ${sidebar("kitchen")}
       <div class="categories-items">

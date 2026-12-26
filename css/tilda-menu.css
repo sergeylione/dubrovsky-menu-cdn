@@ -12250,3 +12250,450 @@ body:has(.dub-qr-menu) {
   }
 }
 
+
+/* === CA-17: phone brand header, big home letters, desktop arch switching on phone, catalog row alignment === */
+
+.dub-mobile-brand {
+  display: none;
+}
+
+/* 1. Compact phone header with the calligraphic "Дубровский" wordmark (no portrait). */
+@media screen and (max-width: 767px) {
+  .dub-qr-menu .dub-mobile-brand,
+  #app .dub-mobile-brand,
+  .dub-mobile-brand {
+    --dub-brand-h: 38px;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    position: sticky;
+    top: 0;
+    z-index: 70;
+    width: 100%;
+    height: var(--dub-brand-h);
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    background-color: inherit;
+    color: inherit;
+    text-decoration: none;
+    line-height: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .dub-mobile-brand__sig {
+    display: block;
+    width: 112px;
+    height: 17px;
+    background-color: currentColor;
+    -webkit-mask: url("../assets/sig_white.png") center / contain no-repeat;
+    mask: url("../assets/sig_white.png") center / contain no-repeat;
+    transition: background-color 0.2s ease;
+  }
+
+  .dub-mobile-brand:hover .dub-mobile-brand__sig,
+  .dub-mobile-brand:focus-visible .dub-mobile-brand__sig,
+  .dub-mobile-brand:active .dub-mobile-brand__sig {
+    background-color: #C6A443;
+  }
+
+  /* Catalog + search: dark page, cream wordmark; section bar pins right under the header. */
+  .body--is-categories > .dub-mobile-brand {
+    background-color: #131312;
+    color: #F1E9DA;
+  }
+  .body--is-categories > .dub-section-bar {
+    top: 38px !important;
+  }
+  .body--is-categories > .navbar {
+    top: 86px !important;
+  }
+
+  /* Item pages: header pinned on top, "вернуться в каталог" + "заказ" pinned right under it. */
+  .body--is-kitchen-page > .dub-mobile-brand,
+  .body--is-bar-page > .dub-mobile-brand,
+  .body--is-wine-page > .dub-mobile-brand {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+  }
+  .body--is-kitchen-page .barba-container.container,
+  .body--is-bar-page .barba-container.container,
+  .body--is-wine-page .barba-container.container {
+    padding-top: 86px !important;
+  }
+  .body--is-kitchen-page .item__to-category,
+  .body--is-bar-page .item__to-category,
+  .body--is-wine-page .item__to-category,
+  .body--is-kitchen-page .dub-phone-order,
+  .body--is-bar-page .dub-phone-order,
+  .body--is-wine-page .dub-phone-order {
+    top: 38px !important;
+  }
+  .body--is-kitchen-page::before,
+  .body--is-bar-page::before,
+  .body--is-wine-page::before {
+    height: 86px !important;
+  }
+}
+
+/* 2. Home letters on phone/tablet: fill almost the full band height, like the desktop letters. */
+@media screen and (max-width: 767px) {
+  .dub-phone-band__letter {
+    font-size: min(46vw, 27dvh) !important;
+    right: 10px !important;
+  }
+}
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .dub-phone-band__letter {
+    font-size: min(30vw, 26dvh) !important;
+  }
+}
+
+/* 3. Wine on phone: native desktop wine motion (plain horizontal slide, no bar zoom). */
+@media screen and (max-width: 767px) {
+  .card__center-align .wine__image-container.is--prev,
+  .wine__image-container.is--prev {
+    transform: translateX(-100%);
+  }
+  .card__center-align .wine__image-container.is--next,
+  .wine__image-container.is--next {
+    transform: translateX(100%);
+  }
+}
+
+/* 4. Catalog grids: equal rows — titles top-aligned, descriptions start together, divider + price/+ on one baseline. */
+.category__list.is--recommended.is--new > .category__item--new {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+}
+.category__list.is--recommended.is--new > .category__item--new > .category__item-link.is--new {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  height: 100% !important;
+}
+.category__list.is--recommended.is--new .category__item-link.is--new > .recom-item__info.is--new {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+}
+@supports not (grid-template-rows: subgrid) {
+  .category__list.is--recommended.is--new .recom-item__info.is--new > .catalog-item__price-container {
+    margin-top: auto !important;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  /* Odd last card in the 2-column phone grid: centre it. */
+  .category__list.is--recommended.is--new > .category__item--new:last-child:nth-child(odd) {
+    grid-column: 1 / -1 !important;
+    justify-self: center !important;
+    width: calc((100% - 12px) / 2) !important;
+  }
+}
+
+/* Catalog rows share 4 tracks (photo / title / description / price) so descriptions start on one line. */
+@supports (grid-template-rows: subgrid) {
+  .category__list.is--recommended.is--new > .category__item--new {
+    display: grid !important;
+    grid-template-rows: subgrid !important;
+    grid-row: span 4 !important;
+  }
+  .category__list.is--recommended.is--new > .category__item--new > .category__item-link.is--new {
+    display: grid !important;
+    grid-template-rows: subgrid !important;
+    grid-row: 1 / span 4 !important;
+    height: auto !important;
+  }
+  .category__list.is--recommended.is--new .category__item-link.is--new > .recom-item__info.is--new {
+    display: grid !important;
+    grid-template-rows: subgrid !important;
+    grid-row: 2 / span 3 !important;
+    align-content: start !important;
+  }
+  .category__list.is--recommended.is--new .recom-item__info.is--new > .catalog__item-name {
+    align-self: start !important;
+  }
+  .category__list.is--recommended.is--new .recom-item__info.is--new > .catalog__item-description {
+    align-self: start !important;
+  }
+  .category__list.is--recommended.is--new .recom-item__info.is--new > .catalog-item__price-container {
+    align-self: end !important;
+  }
+}
+
+/* Bar on phone: same start offset as desktop, where the zoomed neighbour sits ~1.373 arch widths aside
+   (translate is applied before the 1.6 scale, so 85.8% of the slide width). */
+@media screen and (max-width: 767px) {
+  .card__center-align .bar__image-container.is--prev,
+  .bar__image-container.is--prev {
+    transform: scale(1.6) translateX(-85.8%);
+  }
+  .card__center-align .bar__image-container.is--next,
+  .bar__image-container.is--next {
+    transform: scale(1.6) translateX(85.8%);
+  }
+}
+
+/* ===== ca18: match menu.munterra.ru mobile (390x844) — home, catalogs, item cards ===== */
+@media screen and (max-width: 767px) {
+  /* Home: wordmark top-left like the reference hero logo; letters sized to the band like the reference (208px on a ~190px band). */
+  .dub-phone-home__crest {
+    justify-content: flex-start !important;
+    align-items: flex-start !important;
+    padding: 30px 9px 0 9px !important;
+    min-height: 150px;
+    color: #131312;
+  }
+  .dub-phone-home__crest .dub-mobile-brand__sig {
+    width: 118px;
+    height: 24px;
+    background-color: #131312;
+  }
+  .dub-phone-band {
+    padding: 0 21px !important;
+  }
+  .dub-phone-band__title {
+    font-size: 24px !important;
+  }
+  .dub-phone-band__letter {
+    font-family: "Cstm xprmntl 02", "Munterra", serif !important;
+    font-style: italic;
+    font-size: min(53vw, 25dvh) !important;
+    line-height: 1.15 !important;
+    right: auto !important;
+    left: 62.5% !important;
+    bottom: auto !important;
+    top: -8% !important;
+  }
+
+  /* Catalog: reference gutters 21px, column gap 16px, portrait photo 166x229. */
+  .body--is-categories .categories-items {
+    padding: 16px 21px 32px !important;
+  }
+  .body--is-categories .category__list,
+  .body--is-categories .category__list.is--recommended,
+  .body--is-categories .category__list.is--new {
+    gap: 16px !important;
+    column-gap: 16px !important;
+    row-gap: 0 !important;
+  }
+  .body--is-categories .category__list.is--recommended.is--new > .category__item--new:last-child:nth-child(odd) {
+    width: calc((100% - 16px) / 2) !important;
+  }
+  .body--is-categories .new-item__bg,
+  .body--is-categories .new-item__bg.item-bg-parent.is--new,
+  .body--is-categories .category__item--new .item__image.is--bg {
+    height: auto !important;
+    aspect-ratio: 166 / 229 !important;
+  }
+  .body--is-categories .category__list.is--recommended.is--new .category__item-link.is--new > .recom-item__info.is--new {
+    padding-top: 12px !important;
+    margin-top: 0 !important;
+  }
+  .body--is-categories .catalog__item-name,
+  .body--is-categories .catalog__item-name.is--new {
+    font-size: 15.6px !important;
+    line-height: 1.2 !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  .body--is-categories .catalog__item-description,
+  .body--is-categories .recom-item-card__category {
+    font-size: 16px !important;
+    line-height: 1.3 !important;
+    margin-top: 14px !important;
+    -webkit-line-clamp: 6 !important;
+  }
+  .body--is-categories .catalog__item-price,
+  .body--is-categories .catalog__item-price.is--price {
+    font-size: 19px !important;
+  }
+  .body--is-categories .list__section-title {
+    font-family: "Cstm xprmntl 02", "Munterra", serif !important;
+    font-style: italic !important;
+    font-size: 33px !important;
+    line-height: 1 !important;
+  }
+  /* Category tabs: plain text row, active in gold, like the reference (no pills). */
+  .body--is-categories .navbar {
+    padding-left: 0 !important;
+  }
+  .body--is-categories .categories__name {
+    padding: 4px 0 !important;
+    margin: 0 10px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    font-size: 14.5px !important;
+    color: rgba(241, 233, 218, 0.55) !important;
+  }
+  .body--is-categories .categories__name.is--active {
+    color: #c6a443 !important;
+    background: transparent !important;
+  }
+  .body--is-categories .categories__name-list {
+    padding-left: 11px !important;
+    padding-right: 11px !important;
+  }
+
+  /* Item cards: arch 348x360 with 21px gutters, switcher row (arrows + counter) BELOW the arch. */
+  .body--is-kitchen-page .barba-container,
+  .body--is-bar-page .barba-container,
+  .body--is-wine-page .barba-container {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  .body--is-kitchen-page .item-card.is--current,
+  .body--is-bar-page .item-card.is--current,
+  .body--is-wine-page .item-card.is--current {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .body--is-kitchen-page .card__center-align.is--kitchen,
+  .body--is-bar-page .card__center-align.is--bar,
+  .body--is-wine-page .card__center-align.is--wine {
+    width: calc(100% - 42px) !important;
+    max-width: none !important;
+    height: 360px !important;
+    min-height: 0 !important;
+    margin: 18px auto 0 !important;
+    padding-bottom: 0 !important;
+    order: 1;
+  }
+  .dub-phone-switcher {
+    order: 2;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: calc(100% - 42px);
+    height: 44px;
+    margin: 14px auto 0;
+  }
+  .dub-phone-switcher .item-page__arrow,
+  .dub-phone-switcher .item-page__arrow.prev-btn,
+  .dub-phone-switcher .item-page__arrow.next-btn {
+    position: relative !important;
+    inset: auto !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 32px !important;
+    height: 44px !important;
+    margin: 0 !important;
+    z-index: 4;
+  }
+  .dub-phone-switcher .item-page__arrow.prev-btn {
+    margin-left: -8px !important;
+  }
+  .dub-phone-switcher .item-page__arrow.next-btn {
+    margin-right: -8px !important;
+  }
+  .dub-phone-switcher .page-counter,
+  .dub-phone-switcher .page-counter.is--kitchen,
+  .dub-phone-switcher .page-counter.is--bar,
+  .dub-phone-switcher .page-counter.is--wine {
+    position: absolute !important;
+    inset: auto !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: auto !important;
+    height: auto !important;
+  }
+  .dub-phone-switcher .counter__number,
+  .dub-phone-switcher .counter__number span {
+    font-family: "Cstm xprmntl 02", "Munterra", serif !important;
+    font-style: italic;
+    font-size: 22px !important;
+    line-height: 24px !important;
+  }
+  .body--is-kitchen-page .item__info-block,
+  .body--is-bar-page .item__info-block,
+  .body--is-wine-page .item__info-block {
+    order: 3;
+    width: calc(100% - 42px) !important;
+    margin: 22px auto 0 !important;
+    padding: 0 !important;
+  }
+  .body--is-kitchen-page .goes-with-container,
+  .body--is-bar-page .goes-with-container,
+  .body--is-wine-page .goes-with-container {
+    order: 4;
+    width: calc(100% - 42px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  .body--is-kitchen-page .item__name,
+  .body--is-bar-page .item__name,
+  .body--is-wine-page .item__name {
+    font-family: "Cstm xprmntl 02", "Munterra", serif !important;
+    font-style: italic !important;
+    font-size: 29px !important;
+    line-height: 1.1 !important;
+  }
+  /* Order controls directly under the title/description, as on the reference. */
+  .card__left-align > .card__counter-container.is--item {
+    padding: 0 !important;
+    margin: 18px 0 26px !important;
+  }
+  .card__left-align > .card__counter-container.is--item .card__to-cart {
+    height: 64px !important;
+    margin-top: 20px !important;
+  }
+  .card__left-align > .card__counter-container.is--item .card__counter-price,
+  .card__left-align > .card__counter-container.is--item .card__counter-price.is--price {
+    font-size: 29px !important;
+  }
+}
+
+/* ca18b: image fills the whole arch now that the switcher sits below it; catalog photo→title gap 12px. */
+@media screen and (max-width: 767px) {
+  .card__center-align .kitchen__image-container,
+  .card__center-align .bar__image-container,
+  .card__center-align .wine__image-container {
+    inset: 0 !important;
+    height: 100% !important;
+  }
+  .card__center-align .kitchen__image-container.is--current,
+  .card__center-align .bar__image-container.is--current,
+  .card__center-align .wine__image-container.is--current {
+    min-height: 0 !important;
+    aspect-ratio: auto !important;
+  }
+  .body--is-categories .category__list.is--recommended.is--new > .category__item--new {
+    margin-bottom: 28px !important;
+  }
+}
+
+/* ca18c: bar/wine photos carry transparent padding; scale them so the drink fills the arch like the reference. */
+@media screen and (max-width: 767px) {
+  .card__center-align .bar-arch__photo {
+    transform: scale(1.3) !important;
+    transform-origin: center center !important;
+  }
+  .card__center-align .wine-arch__photo {
+    transform: scale(1.12) !important;
+    transform-origin: center center !important;
+  }
+  .dub-phone-home__crest {
+    min-height: 112px;
+  }
+}
+
+/* ca18d: drop the old vertical centring shift so the home letter sits like the reference (top slightly above the band). */
+@media screen and (max-width: 767px) {
+  .dub-phone-band__letter {
+    transform: none !important;
+    top: -4% !important;
+  }
+}
