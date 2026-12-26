@@ -1,0 +1,54 @@
+name: Publish menu kit
+on:
+  push:
+    branches: [main]
+    paths:
+      - "chunks/**"
+      - ".github/workflows/publish-menu-kit.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.deploy.outcome }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild kit from base64 chunks
+        run: |
+          set -euo pipefail
+          cat $(ls chunks/chunk.*.b64 | sort) | base64 -d > /tmp/kit.zip
+          echo "810ad6b44009c93e3771cd69efc51e8916384a9dd91ea9d71250c73a5ba5c92a  /tmp/kit.zip" | sha256sum -c
+          rm -rf /tmp/kit && mkdir -p /tmp/kit
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/kit.zip').extractall('/tmp/kit')"
+          find /tmp/kit -type f | wc -l
+      - name: Commit decoded files to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for d in css js data fonts brand assets; do rm -rf "$d"; cp -R "/tmp/kit/$d" "$d"; done
+          cp /tmp/kit/index.html index.html
+          touch .nojekyll
+          rm -rf chunks
+          git add -A
+          git commit -m "Publish decoded QR-menu kit [skip ci]" || echo "nothing to commit"
+          git push origin HEAD:main
+      - name: Configure Pages
+        id: cfg
+        continue-on-error: true
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload Pages artifact
+        continue-on-error: true
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/kit
+      - name: Deploy Pages
+        id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
