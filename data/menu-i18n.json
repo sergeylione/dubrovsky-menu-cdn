@@ -107,7 +107,7 @@
       "emptySection": "此分类暂无菜品。可在 menu-data.json 中添加。",
       "no": "否",
       "yes": "是",
-      "back": "返回目录",
+      "back": "返回菜单",
       "composition": "配料",
       "volume": "容量",
       "weight": "重量",
@@ -1156,7 +1156,7 @@
         "description": "Champignons, potatoes, bacon, cherry tomatoes, and egg with lettuce, pickled onion, and vitello sauce."
       },
       "ch": {
-        "name": "Дубровский 招牌沙拉",
+        "name": "Dubrovsky 招牌沙拉",
         "description": "口蘑、土豆、培根、樱桃番茄与鸡蛋，配生菜、腌洋葱与小牛肉金枪鱼酱。"
       }
     },
@@ -1726,7 +1726,7 @@
         "description": ""
       },
       "ch": {
-        "name": "Дубровский 度假中",
+        "name": "Dubrovsky 度假中",
         "description": ""
       }
     },
@@ -1776,7 +1776,7 @@
         "description": "Tequila, clarified lime juice, grapefruit, beet syrup, grapefruit-rhubarb-vanilla cordial, soda, strawberry foam"
       },
       "ch": {
-        "name": "杜布罗夫斯基帕洛玛",
+        "name": "Dubrovsky帕洛玛",
         "description": "龙舌兰、澄清青柠汁、西柚、甜菜糖浆、西柚大黄香草利口酒、苏打、草莓泡沫"
       }
     },
@@ -4376,7 +4376,7 @@
         "description": ""
       },
       "ch": {
-        "name": "Дубровский 度假中",
+        "name": "Dubrovsky 度假中",
         "description": ""
       }
     },
@@ -4426,7 +4426,7 @@
         "description": "Tequila, clarified lime juice, grapefruit, beet syrup, grapefruit-rhubarb-vanilla cordial, soda, strawberry foam"
       },
       "ch": {
-        "name": "杜布罗夫斯基帕洛玛",
+        "name": "Dubrovsky帕洛玛",
         "description": "龙舌兰、澄清青柠汁、西柚、甜菜糖浆、西柚大黄香草利口酒、苏打、草莓泡沫"
       }
     },
@@ -4793,681 +4793,681 @@
     "bar-056": {
       "en": {
         "name": "Tsarskaya Original",
-        "description": ""
+        "description": "Tsarskaya Original vodka: “Lux” wheat spirit, linden honey and linden blossom infusion."
       },
       "ch": {
         "name": "沙皇原味",
-        "description": ""
+        "description": "「沙皇原味」伏特加：小麦“Lux”酒精、椴树蜂蜜与椴树花浸液。"
       }
     },
     "bar-057": {
       "en": {
         "name": "Tsarskaya Gold",
-        "description": ""
+        "description": "Tsarskaya Gold vodka, made to a recipe from Peter the Great’s era with honey and linden blossom. Soft taste with light sweetness, aromas of linden and honey."
       },
       "ch": {
         "name": "沙皇金装",
-        "description": ""
+        "description": "「沙皇金装」伏特加，沿用彼得大帝时期的配方，以蜂蜜和椴树花酿制。口感柔和微甜，带椴树与蜂蜜香气。"
       }
     },
     "bar-058": {
       "en": {
         "name": "Tchaikovsky",
-        "description": ""
+        "description": "Tchaikovsky vodka: crystal clear, clean aroma with mineral and wheat notes, soft taste and a delicate fresh finish."
       },
       "ch": {
         "name": "柴可夫斯基",
-        "description": ""
+        "description": "「柴可夫斯基」伏特加：晶莹清澈，香气纯净，带矿物与小麦气息，口感柔和，余味细腻清新。"
       }
     },
     "bar-059": {
       "en": {
         "name": "Gastronom for meat and fish",
-        "description": ""
+        "description": "Gastronom range: the meat blend with rosemary, smoked paprika, pink pepper and dried tomato; the fish blend with coriander, lime, bay leaf and pink pepper."
       },
       "ch": {
         "name": "美食家 配肉与鱼",
-        "description": ""
+        "description": "「美食家」系列：配肉款融合迷迭香、烟熏红椒、粉红胡椒与番茄干；配鱼款融合香菜籽、青柠、月桂叶与粉红胡椒。"
       }
     },
     "bar-060": {
       "en": {
         "name": "Polugar",
-        "description": ""
+        "description": "Polugar Traditional: a smooth 38.5% vodka. Aroma with notes of honey and freshly baked rye bread. Delicate taste, soft warming finish."
       },
       "ch": {
         "name": "波卢加尔",
-        "description": ""
+        "description": "Polugar 传统：柔和的38.5%伏特加。香气带蜂蜜与新鲜黑麦面包气息。口感细腻，余味柔和温暖。"
       }
     },
     "bar-061": {
       "en": {
         "name": "Schmidt",
-        "description": ""
+        "description": "Schmidt vodka: only spirit and water, no sugar. Soft taste."
       },
       "ch": {
         "name": "施密特",
-        "description": ""
+        "description": "Schmidt 伏特加：仅含酒精与水，不含糖。口感柔和。"
       }
     },
     "bar-062": {
       "en": {
         "name": "Onegin",
-        "description": ""
+        "description": "Onegin vodka: soft taste, light sweetness, almond notes and an elegant bitterness."
       },
       "ch": {
         "name": "奥涅金",
-        "description": ""
+        "description": "「奥涅金」伏特加：口感柔和，微甜，带杏仁气息和优雅的微苦。"
       }
     },
     "bar-063": {
       "en": {
         "name": "Chistye Rosy",
-        "description": ""
+        "description": "Chistye Rosy is a vodka made from organic wheat. Soft classic taste with light notes of wheat pastry."
       },
       "ch": {
         "name": "清露",
-        "description": ""
+        "description": "「清露」是以有机小麦酿制的伏特加。口感柔和经典，带淡淡的小麦糕点气息。"
       }
     },
     "bar-064": {
       "en": {
         "name": "Beluga Transatlantic",
-        "description": ""
+        "description": "Beluga Transatlantic: light aroma with notes of malt and strawberry."
       },
       "ch": {
         "name": "白鲸跨大西洋",
-        "description": ""
+        "description": "「白鲸跨大西洋」：香气轻盈，带麦芽与草莓气息。"
       }
     },
     "bar-065": {
       "en": {
         "name": "Vantza",
-        "description": ""
+        "description": "Vantza is a French wheat vodka from Burgundy. Clean taste, lemon notes and fresh herbs."
       },
       "ch": {
         "name": "万察",
-        "description": ""
+        "description": "「万察」是来自勃艮第的法国小麦伏特加。口感纯净，带柠檬与新鲜香草气息。"
       }
     },
     "bar-066": {
       "en": {
         "name": "Spelta",
-        "description": ""
+        "description": "Spelta is a vodka made from spelt wheat. Soft clean taste with wheat notes."
       },
       "ch": {
         "name": "斯佩尔特",
-        "description": ""
+        "description": "「斯佩尔特」是以斯佩尔特小麦酿制的伏特加。口感柔和纯净，带小麦气息。"
       }
     },
     "bar-067": {
       "en": {
         "name": "Barrister Bartenders 47°",
-        "description": ""
+        "description": "Barrister B47 gin: juniper, lemon zest and spices. Bright, full taste."
       },
       "ch": {
         "name": "律师调酒师 47°",
-        "description": ""
+        "description": "Barrister B47 金酒：杜松子、柠檬皮与香料。口感鲜明浓郁。"
       }
     },
     "bar-068": {
       "en": {
         "name": "Hokku",
-        "description": ""
+        "description": "Hokku gin: aroma of chrysanthemum, lotus root and blackcurrant; bergamot, Sichuan pepper and sencha tea on the palate."
       },
       "ch": {
         "name": "俳句",
-        "description": ""
+        "description": "Hokku 金酒：香气有菊花、莲藕与黑加仑；口感带佛手柑、花椒与煎茶。"
       }
     },
     "bar-069": {
       "en": {
         "name": "Gordon’s",
-        "description": ""
+        "description": "Gordon’s London Dry: juniper and citrus, dry fresh taste."
       },
       "ch": {
         "name": "哥顿",
-        "description": ""
+        "description": "哥顿 London Dry：杜松子与柑橘，口感干爽清新。"
       }
     },
     "bar-070": {
       "en": {
         "name": "Impact",
-        "description": ""
+        "description": "Impact gin on rice spirit: juniper, citrus and spices, soft taste with citrus acidity."
       },
       "ch": {
         "name": "冲击",
-        "description": ""
+        "description": "「冲击」金酒，以米酒精酿制：杜松子、柑橘与香料，口感柔和，带柑橘酸度。"
       }
     },
     "bar-071": {
       "en": {
         "name": "Roku",
-        "description": ""
+        "description": "Roku is a Japanese gin: cherry blossom and green tea on the nose, yuzu on the palate, sansho pepper in the finish."
       },
       "ch": {
         "name": "六金酒",
-        "description": ""
+        "description": "Roku 是日本金酒：香气有樱花与绿茶，口感带柚子，余味有山椒。"
       }
     },
     "bar-072": {
       "en": {
         "name": "Gin Mare",
-        "description": ""
+        "description": "Gin Mare is a Mediterranean gin with arbequina olives, rosemary, thyme and basil."
       },
       "ch": {
         "name": "马雷金酒",
-        "description": ""
+        "description": "Gin Mare 是地中海金酒，带阿尔贝吉纳橄榄、迷迭香、百里香与罗勒。"
       }
     },
     "bar-073": {
       "en": {
         "name": "Viejo de Caldas",
-        "description": ""
+        "description": "Viejo de Caldas Carta de Oro: woody toasted taste with fruity-acidic, herbal and coconut notes."
       },
       "ch": {
         "name": "卡尔达斯陈年",
-        "description": ""
+        "description": "Viejo de Caldas Carta de Oro：木质烘烤口感，带果酸、香草与椰子气息。"
       }
     },
     "bar-074": {
       "en": {
         "name": "Negrita White",
-        "description": ""
+        "description": "Negrita White is a white rum with a fruity taste and citrus notes."
       },
       "ch": {
         "name": "内格里塔白朗姆",
-        "description": ""
+        "description": "Negrita 白朗姆：果香口感，带柑橘气息。"
       }
     },
     "bar-075": {
       "en": {
         "name": "Baku White",
-        "description": ""
+        "description": "Baku White is a Dominican rum made from fresh cane juice. Dry rounded taste with notes of coconut, mango, clove and herbs."
       },
       "ch": {
         "name": "巴库白朗姆",
-        "description": ""
+        "description": "Baku 白朗姆是以新鲜甘蔗汁酿制的多米尼加朗姆酒。口感干爽圆润，带椰子、芒果、丁香与香草气息。"
       }
     },
     "bar-076": {
       "en": {
         "name": "Bumbu XO",
-        "description": ""
+        "description": "Bumbu XO: aromas of toffee, toasted oak and vanilla; orange zest, peppery spice and light coffee on the palate."
       },
       "ch": {
         "name": "班布 XO",
-        "description": ""
+        "description": "Bumbu XO：太妃糖、烘烤橡木与香草香气；口感带橙皮、胡椒辛香与淡淡咖啡。"
       }
     },
     "bar-077": {
       "en": {
         "name": "Zacapa 23 Solera",
-        "description": ""
+        "description": "Zacapa 23: caramel, vanilla, cocoa and toffee; dried fruit, oak and coffee."
       },
       "ch": {
         "name": "萨卡帕 23 索莱拉",
-        "description": ""
+        "description": "Zacapa 23：焦糖、香草、可可与太妃糖；还有果干、橡木与咖啡。"
       }
     },
     "bar-078": {
       "en": {
         "name": "Rancho Alegre Blanco",
-        "description": ""
+        "description": "Rancho Alegre Blanco is a silver tequila with aromas of roasted agave and citrus."
       },
       "ch": {
         "name": "欢乐牧场银标",
-        "description": ""
+        "description": "Rancho Alegre Blanco 是银色龙舌兰，带烘烤龙舌兰与柑橘香气。"
       }
     },
     "bar-079": {
       "en": {
         "name": "Rancho Alegre Gold",
-        "description": ""
+        "description": "Rancho Alegre Gold: golden colour, aroma of agave and flowers, soft slightly sweet taste with honey notes."
       },
       "ch": {
         "name": "欢乐牧场金标",
-        "description": ""
+        "description": "Rancho Alegre Gold：金黄色泽，龙舌兰与花香，口感柔和微甜，带蜂蜜气息。"
       }
     },
     "bar-080": {
       "en": {
         "name": "Olmeca Silver",
-        "description": ""
+        "description": "Olmeca Silver is an unaged tequila: fresh herbs, citrus zest and roasted agave."
       },
       "ch": {
         "name": "奥美加银标",
-        "description": ""
+        "description": "Olmeca Silver 是未陈酿龙舌兰：新鲜香草、柑橘皮与烘烤龙舌兰。"
       }
     },
     "bar-081": {
       "en": {
         "name": "Olmeca Gold",
-        "description": ""
+        "description": "Olmeca Gold: roasted agave, vanilla and spices; sweet taste with honey and pepper."
       },
       "ch": {
         "name": "奥美加金标",
-        "description": ""
+        "description": "Olmeca Gold：烘烤龙舌兰、香草与香料；口感甜润，带蜂蜜与胡椒。"
       }
     },
     "bar-082": {
       "en": {
         "name": "Cuerno de Toro Blanco",
-        "description": ""
+        "description": "Cuerno de Toro Blanco is a tequila made from 100% blue agave grown in Los Altos."
       },
       "ch": {
         "name": "牛角银标",
-        "description": ""
+        "description": "Cuerno de Toro Blanco 是以洛斯阿尔托斯种植的100%蓝色龙舌兰酿制的龙舌兰酒。"
       }
     },
     "bar-083": {
       "en": {
         "name": "Ballantine’s",
-        "description": ""
+        "description": "Ballantine’s Finest: honey with light spice, milk chocolate, red apple and vanilla."
       },
       "ch": {
         "name": "百龄坛",
-        "description": ""
+        "description": "Ballantine’s Finest：蜂蜜带淡淡辛香、牛奶巧克力、红苹果与香草。"
       }
     },
     "bar-084": {
       "en": {
         "name": "Loch Lomond Reserve",
-        "description": ""
+        "description": "Loch Lomond Reserve is a blend of malt and grain whisky. Light toffee, floral and grain notes, vanilla."
       },
       "ch": {
         "name": "洛蒙德湖珍藏",
-        "description": ""
+        "description": "Loch Lomond Reserve 是麦芽与谷物威士忌的调和。淡淡太妃糖、花香与谷物气息，以及香草。"
       }
     },
     "bar-085": {
       "en": {
         "name": "Chivas 12 Year Old",
-        "description": ""
+        "description": "Chivas Regal 12: orchard fruits, heather and honey; rounded taste with vanilla, hazelnut and butterscotch."
       },
       "ch": {
         "name": "芝华士 12 年",
-        "description": ""
+        "description": "Chivas Regal 12年：果园水果、石南与蜂蜜；口感圆润，带香草、榛子与奶油糖果。"
       }
     },
     "bar-086": {
       "en": {
         "name": "Glen Moray Chardonnay",
-        "description": ""
+        "description": "Glen Moray aged in ex-Chardonnay casks: spiced apple and pear, tropical fruit and vanilla."
       },
       "ch": {
         "name": "格兰莫雷 霞多丽桶",
-        "description": ""
+        "description": "Glen Moray 经霞多丽酒桶陈酿：带香料的苹果与梨、热带水果与香草。"
       }
     },
     "bar-087": {
       "en": {
         "name": "Auchentoshan 12 Year Old",
-        "description": ""
+        "description": "Auchentoshan 12: triple distilled, sweet pastry, citrus, vanilla, mandarin and lime."
       },
       "ch": {
         "name": "欧肯特轩 12 年",
-        "description": ""
+        "description": "Auchentoshan 12年：三重蒸馏，甜糕点、柑橘、香草、柑橘与青柠。"
       }
     },
     "bar-088": {
       "en": {
         "name": "The Macallan 12 Year Old",
-        "description": ""
+        "description": "The Macallan 12 Year Old Double Cask: fudge, candied orange and lemon, vanilla and soft spices on the nose; raisin in milk chocolate, creamy toffee and orange zest on the palate."
       },
       "ch": {
         "name": "麦卡伦 12 年",
-        "description": ""
+        "description": "麦卡伦12年 Double Cask：香气有软糖、橙与柠檬蜜饯、香草与柔和香料；口感有牛奶巧克力葡萄干、奶油太妃糖与橙皮。"
       }
     },
     "bar-089": {
       "en": {
         "name": "The Macallan 18 Year Old",
-        "description": ""
+        "description": "The Macallan 18 Year Old Double Cask: toffee, sweet ginger and sultanas."
       },
       "ch": {
         "name": "麦卡伦 18 年",
-        "description": ""
+        "description": "麦卡伦18年 Double Cask：太妃糖、甜姜与金黄葡萄干。"
       }
     },
     "bar-090": {
       "en": {
         "name": "Hart Brothers Islay Peated",
-        "description": ""
+        "description": "Hart Brothers Islay Peated: smoke, peat and sea salt, roasted nuts and brown sugar."
       },
       "ch": {
         "name": "哈特兄弟 艾雷岛泥煤",
-        "description": ""
+        "description": "Hart Brothers Islay Peated：烟熏、泥煤与海盐，烘烤坚果与红糖。"
       }
     },
     "bar-091": {
       "en": {
         "name": "Laphroaig 10 Year Old",
-        "description": ""
+        "description": "Laphroaig 10: peaty smoke and seaweed, saltiness and sweetness."
       },
       "ch": {
         "name": "拉弗格 10 年",
-        "description": ""
+        "description": "Laphroaig 10年：泥煤烟熏与海藻，咸香与甜味。"
       }
     },
     "bar-092": {
       "en": {
         "name": "Caol Ila 12 Year Old",
-        "description": ""
+        "description": "Caol Ila 12: peaty smoke, sea salt, lemon and pear."
       },
       "ch": {
         "name": "卡尔里拉 12 年",
-        "description": ""
+        "description": "Caol Ila 12年：泥煤烟熏、海盐、柠檬与梨。"
       }
     },
     "bar-093": {
       "en": {
         "name": "Lagavulin 8 Year Old",
-        "description": ""
+        "description": "Lagavulin 8: bright citrus, sea salt and peaty smoke."
       },
       "ch": {
         "name": "乐加维林 8 年",
-        "description": ""
+        "description": "Lagavulin 8年：鲜明柑橘、海盐与泥煤烟熏。"
       }
     },
     "bar-094": {
       "en": {
         "name": "Jim Beam",
-        "description": ""
+        "description": "Jim Beam: nutty notes, caramel and vanilla."
       },
       "ch": {
         "name": "占边",
-        "description": ""
+        "description": "Jim Beam：坚果气息、焦糖与香草。"
       }
     },
     "bar-095": {
       "en": {
         "name": "Jack Daniel’s",
-        "description": ""
+        "description": "Jack Daniel’s Old No. 7: dried fruit, oak and vanilla, dry finish."
       },
       "ch": {
         "name": "杰克丹尼",
-        "description": ""
+        "description": "Jack Daniel’s Old No. 7：果干、橡木与香草，余味干爽。"
       }
     },
     "bar-096": {
       "en": {
         "name": "Old Virginia 6 Year Old",
-        "description": ""
+        "description": "Old Virginia 6 Year Old: chocolate, marzipan and corn, soft taste with vanilla."
       },
       "ch": {
         "name": "老弗吉尼亚 6 年",
-        "description": ""
+        "description": "Old Virginia 6年：巧克力、杏仁糖与玉米，口感柔和带香草。"
       }
     },
     "bar-097": {
       "en": {
         "name": "Maker’s Mark",
-        "description": ""
+        "description": "Maker’s Mark: sweet oak, vanilla and fruit, soft creamy finish."
       },
       "ch": {
         "name": "美格",
-        "description": ""
+        "description": "Maker’s Mark：甜橡木、香草与水果，余味柔和绵滑。"
       }
     },
     "bar-098": {
       "en": {
         "name": "Jameson",
-        "description": ""
+        "description": "Jameson: light floral aroma, spicy wood, vanilla and nuts."
       },
       "ch": {
         "name": "尊美醇",
-        "description": ""
+        "description": "Jameson：淡雅花香，辛香木质、香草与坚果。"
       }
     },
     "bar-099": {
       "en": {
         "name": "The Whistler Double Oaked Irish",
-        "description": ""
+        "description": "The Whistler Double Oaked: salted caramel, vanilla, oak spices, citrus and honey."
       },
       "ch": {
         "name": "吹口哨者 双桶爱尔兰",
-        "description": ""
+        "description": "The Whistler Double Oaked：咸焦糖、香草、橡木香料、柑橘与蜂蜜。"
       }
     },
     "bar-100": {
       "en": {
         "name": "The Whistler Malt Irish",
-        "description": ""
+        "description": "The Whistler P.X. I Love You: sherry, dried berries, raisins, cherry and candied orange on the nose; dried fruit, brown sugar, walnut, citrus and light leather on the palate."
       },
       "ch": {
         "name": "吹口哨者 麦芽爱尔兰",
-        "description": ""
+        "description": "The Whistler P.X. I Love You：香气有雪莉、干莓、葡萄干、樱桃与橙皮蜜饯；口感有果干、红糖、核桃、柑橘与淡淡皮革。"
       }
     },
     "bar-101": {
       "en": {
         "name": "Roullet VS / VSOP",
-        "description": ""
+        "description": "Roullet VS: rose, vanilla, dried fruit, hazelnut and pear. VSOP: citrus, peach, sandalwood, vanilla and honey."
       },
       "ch": {
         "name": "鲁莱 VS / VSOP",
-        "description": ""
+        "description": "Roullet VS：玫瑰、香草、果干、榛子与梨。VSOP：柑橘、桃子、檀香、香草与蜂蜜。"
       }
     },
     "bar-102": {
       "en": {
         "name": "Courvoisier VS / VSOP",
-        "description": ""
+        "description": "Courvoisier VS: apple, pear, grapefruit and flowers. VSOP: jasmine, peach and roasted almond."
       },
       "ch": {
         "name": "拿破仑 VS / VSOP",
-        "description": ""
+        "description": "Courvoisier VS：苹果、梨、西柚与花香。VSOP：茉莉、桃子与烤杏仁。"
       }
     },
     "bar-103": {
       "en": {
         "name": "Camus VS / VSOP",
-        "description": ""
+        "description": "Camus VS: butterscotch, citrus and apple. VSOP: tropical fruit, white flowers, spices and vanilla."
       },
       "ch": {
         "name": "卡慕 VS / VSOP",
-        "description": ""
+        "description": "Camus VS：奶油糖果、柑橘与苹果。VSOP：热带水果、白花、香料与香草。"
       }
     },
     "bar-104": {
       "en": {
         "name": "Gautier VS / VSOP",
-        "description": ""
+        "description": "Gautier VS: white peach, vanilla and a mineral note. VSOP: honey, fig and vanilla."
       },
       "ch": {
         "name": "戈蒂埃 VS / VSOP",
-        "description": ""
+        "description": "Gautier VS：白桃、香草与矿物气息。VSOP：蜂蜜、无花果与香草。"
       }
     },
     "bar-105": {
       "en": {
         "name": "Hennessy XO",
-        "description": ""
+        "description": "Hennessy XO: candied fruit, raisins, cinnamon and pepper; cocoa, leather and a long oak finish."
       },
       "ch": {
         "name": "轩尼诗 XO",
-        "description": ""
+        "description": "Hennessy XO：蜜饯、葡萄干、肉桂与胡椒；可可、皮革与悠长的橡木余味。"
       }
     },
     "bar-106": {
       "en": {
         "name": "Stareyshina",
-        "description": ""
+        "description": "Stareyshina 7 Year Old: strong, resinous, balanced taste with nutty and chocolate tones, long finish and a rich tart aroma."
       },
       "ch": {
         "name": "长老",
-        "description": ""
+        "description": "「长老」7年：口感浓烈、带树脂气息且平衡，有坚果与巧克力调性，余味悠长，香气浓郁微涩。"
       }
     },
     "bar-107": {
       "en": {
         "name": "Renaissance XO",
-        "description": ""
+        "description": "Renaissance XO: soft, slightly sweet taste with floral and honey notes, grapes and oak."
       },
       "ch": {
         "name": "文艺复兴 XO",
-        "description": ""
+        "description": "「文艺复兴」XO：口感柔和微甜，带花香与蜂蜜气息、葡萄与橡木。"
       }
     },
     "bar-108": {
       "en": {
         "name": "Courier VSOP",
-        "description": ""
+        "description": "Courier VSOP: vanilla, walnut, leather and vegetal notes, full rounded taste."
       },
       "ch": {
         "name": "信使 VSOP",
-        "description": ""
+        "description": "「信使」VSOP：香草、核桃、皮革与植物气息，口感饱满圆润。"
       }
     },
     "bar-109": {
       "en": {
         "name": "Soberano Solera",
-        "description": ""
+        "description": "Soberano Solera: toffee, caramel and vanilla; orange, peach and apricot."
       },
       "ch": {
         "name": "索贝拉诺 索莱拉",
-        "description": ""
+        "description": "Soberano Solera：太妃糖、焦糖与香草；橙子、桃子与杏。"
       }
     },
     "bar-110": {
       "en": {
         "name": "Coquerel VS / VSOP",
-        "description": ""
+        "description": "Coquerel VS: green apple and honeyed fruit. VSOP: baked apple, toffee, vanilla and candied fruit."
       },
       "ch": {
         "name": "科克雷尔 VS / VSOP",
-        "description": ""
+        "description": "Coquerel VS：青苹果与蜜香水果。VSOP：烤苹果、太妃糖、香草与蜜饯。"
       }
     },
     "bar-111": {
       "en": {
         "name": "Fundador Sherry Cask Solera",
-        "description": ""
+        "description": "Fundador Sherry Cask Solera: brandy from sherry casks, oak and wine character, soft taste."
       },
       "ch": {
         "name": "创始人 雪莉桶索莱拉",
-        "description": ""
+        "description": "Fundador Sherry Cask Solera：雪莉桶陈酿白兰地，橡木与葡萄酒风格，口感柔和。"
       }
     },
     "bar-112": {
       "en": {
         "name": "Cinzano Bianco",
-        "description": ""
+        "description": "Cinzano Bianco: white peach, flowers and marjoram; vanilla and cinnamon."
       },
       "ch": {
         "name": "仙山露 白",
-        "description": ""
+        "description": "Cinzano Bianco：白桃、花香与马郁兰；香草与肉桂。"
       }
     },
     "bar-113": {
       "en": {
         "name": "Cinzano Extra Dry",
-        "description": ""
+        "description": "Cinzano Extra Dry: mint, sage and oregano; herbal dry taste."
       },
       "ch": {
         "name": "仙山露 特干",
-        "description": ""
+        "description": "Cinzano Extra Dry：薄荷、鼠尾草与牛至；草本干爽口感。"
       }
     },
     "bar-114": {
       "en": {
         "name": "Cinzano Rosso",
-        "description": ""
+        "description": "Cinzano Rosso: vanilla and amarena cherry with caramel; sweetness, spices and bitterness."
       },
       "ch": {
         "name": "仙山露 红",
-        "description": ""
+        "description": "Cinzano Rosso：香草与阿玛雷纳樱桃配焦糖；甜味、香料与苦味。"
       }
     },
     "bar-115": {
       "en": {
         "name": "Krušovice Pale",
-        "description": ""
+        "description": "Krušovice Original 10: a Czech lager with a crisp taste. First-class hops, spring water and quality barley."
       },
       "ch": {
         "name": "克鲁索维采 淡色",
-        "description": ""
+        "description": "Krušovice Original 10：口感爽脆的捷克拉格。优质啤酒花、泉水与优质大麦。"
       }
     },
     "bar-116": {
       "en": {
         "name": "Edelweiss Original Wheat",
-        "description": ""
+        "description": "Edelweiss Wheat: hazy golden wheat beer with alpine herbs — sage, coriander and elderflower; soft finish with fruity freshness."
       },
       "ch": {
         "name": "雪绒花 原味小麦",
-        "description": ""
+        "description": "Edelweiss 小麦啤酒：浑浊的金黄色小麦啤酒，加入高山香草——鼠尾草、香菜籽与接骨木花；余味柔和，带水果清新感。"
       }
     },
     "bar-117": {
       "en": {
         "name": "Maison Arne Lager",
-        "description": ""
+        "description": "Maison Arne Lager: refreshing taste with notes of malt, bread and herbs and a long hoppy finish; aromas of bread, grain and barley malt."
       },
       "ch": {
         "name": "阿恩酒庄 拉格",
-        "description": ""
+        "description": "Maison Arne Lager：口感清爽，带麦芽、面包与香草气息，啤酒花余味悠长；香气有面包、谷物与大麦麦芽。"
       }
     },
     "bar-118": {
       "en": {
         "name": "Paulaner München",
-        "description": ""
+        "description": "Paulaner München: soft elegant malty taste with light sweetness and a gentle hoppy note at the end."
       },
       "ch": {
         "name": "保拉纳 慕尼黑",
-        "description": ""
+        "description": "Paulaner München：口感柔和优雅，麦芽香带微甜，尾韵有柔和的啤酒花气息。"
       }
     },
     "bar-119": {
       "en": {
         "name": "Weihenstephaner",
-        "description": ""
+        "description": "Weihenstephaner Hefeweissbier: fruity notes of banana and clove with malt, light creamy character; clove and banana on the nose."
       },
       "ch": {
         "name": "维森",
-        "description": ""
+        "description": "Weihenstephaner 小麦啤酒：香蕉与丁香的果香搭配麦芽，略带奶油感；香气有丁香与香蕉。"
       }
     },
     "bar-120": {
       "en": {
         "name": "Guinness",
-        "description": ""
+        "description": "Guinness Original: light fruitiness and roasted notes of coffee and dark chocolate on the nose; clear balanced taste with bitter, sweet and roasted notes and a dry finish."
       },
       "ch": {
         "name": "健力士",
-        "description": ""
+        "description": "健力士 Original：香气有淡淡果香与咖啡、黑巧克力的烘烤气息；口感清晰平衡，带苦、甜与烘烤调性，余味干爽。"
       }
     },
     "bar-121": {
       "en": {
         "name": "Corona Extra",
-        "description": ""
+        "description": "Corona Extra: fresh pale lager with a soft taste, a light note and a delicate hop bitterness, clean balanced finish."
       },
       "ch": {
         "name": "科罗娜特级",
-        "description": ""
+        "description": "科罗娜特级：清新的淡色拉格，口感柔和，带淡淡风味与细腻的啤酒花苦味，余味干净平衡。"
       }
     },
     "bar-122": {
       "en": {
         "name": "Asahi Super Dry",
-        "description": ""
+        "description": "Asahi Super Dry: dry crisp taste with a quick clean finish."
       },
       "ch": {
         "name": "朝日超爽",
-        "description": ""
+        "description": "朝日超爽：口感干爽利落，余味迅速干净。"
       }
     },
     "bar-123": {
       "en": {
         "name": "Clausthaler",
-        "description": ""
+        "description": "Clausthaler Original: non-alcoholic lager with a real beer taste — balanced, fresh and light, with a creamy texture and golden colour."
       },
       "ch": {
         "name": "克劳斯泰勒",
-        "description": ""
+        "description": "克劳斯泰勒 Original：无酒精拉格，拥有真正的啤酒风味——平衡、清新、轻盈，口感绵密，色泽金黄。"
       }
     },
     "bar-124": {

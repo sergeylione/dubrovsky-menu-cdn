@@ -909,28 +909,18 @@ function phoneMenu() {
 }
 
 function phoneHomeHtml() {
-  const arches = [
-    { id: "kitchen", href: `${BASE}/kitchen`, photo: "assets/home/snacks.webp" },
-    { id: "bar", href: `${BASE}/bar`, photo: "assets/home/drinks.webp" },
-    { id: "wine", href: `${BASE}/wine`, photo: "assets/home/wine.webp" },
-  ];
-  return `
-    <div class="dub-phone-home">
-      <a href="${BASE}/" class="dub-phone-home__crest" aria-label="Дубровский">${heroLogo()}</a>
-      <div class="dub-phone-home__arches">
-        ${arches
-          .map((arch) => {
-            const section = sectionById(arch.id);
-            const title = { kitchen: "Кухня", bar: "Бар", wine: "Вино" }[arch.id] || (section ? sectionTitle(section) : arch.id);
-            return `<a href="${arch.href}" class="dub-phone-arch is--${arch.id}">
-              <span class="dub-phone-arch__photo"><img src="${dubAsset(arch.photo)}" alt=""></span>
-              <span class="dub-phone-arch__label">${title}</span>
-              <span class="dub-phone-arch__arrow" aria-hidden="true">${ICONS.arrow}</span>
-            </a>`;
-          })
-          .join("")}
-      </div>
-    </div>`;
+  const bandColors = { snacks: "#8A867C", hot: "#1E3524", drinks: "#8E6C34", desserts: "#896649", wine: "#5E232B" };
+  const bands = HOME_BLOCKS.map((block) => {
+    const title = homeBlockTitle(block);
+    return '<a href="' + block.href + '" class="dub-phone-band is--' + block.id + '" style="background:' + (bandColors[block.id] || block.color) + '">'
+      + '<span class="dub-phone-band__content"><span class="dub-phone-band__title">' + title + '</span><span class="dub-phone-band__arrow" aria-hidden="true">' + ICONS.arrow + '</span></span>'
+      + '<span class="dub-phone-band__letter" aria-hidden="true">' + homeTitleLetter(title) + '</span>'
+      + '</a>';
+  }).join("");
+  return '<div class="dub-phone-home">'
+    + '<a href="' + BASE + '/" class="dub-phone-home__crest" aria-label="Dubrovsky">' + heroLogo() + '</a>'
+    + '<div class="dub-phone-home__bands">' + bands + '</div>'
+    + '</div>';
 }
 
 function phoneOrderHtml() {
@@ -1194,7 +1184,7 @@ function wineTraits(dish) {
   const red = String(dish.category || "").includes("КРАСН");
   return {
     facts: [
-      [ui("wineFact"), dish.name],
+      [ui("wineFact"), dishName(dish)],
       [ui("country"), dish.country || "—"],
       [ui("alcohol"), dish.alcohol || "—"],
       [ui("grape"), dish.grape || "—"],
@@ -1221,6 +1211,25 @@ function archPhoto(dish) {
 
 function slideShift() {
   return window.innerWidth * 0.26805555555555554;
+}
+
+function alignMobileSlides() {
+  if (!phoneMenu()) return;
+  const current = document.querySelector(".card__center-align .kitchen__image-container.is--current, .card__center-align .bar__image-container.is--current, .card__center-align .wine__image-container.is--current");
+  if (!current || !current.parentElement) return;
+  const box = current.parentElement;
+  const top = current.offsetTop;
+  const left = current.offsetLeft;
+  const width = current.offsetWidth;
+  const height = current.offsetHeight;
+  box.querySelectorAll(".kitchen__image-container.is--prev, .kitchen__image-container.is--next, .bar__image-container.is--prev, .bar__image-container.is--next, .wine__image-container.is--prev, .wine__image-container.is--next").forEach((el) => {
+    el.style.top = top + "px";
+    el.style.left = left + "px";
+    el.style.right = "auto";
+    el.style.bottom = "auto";
+    el.style.width = width + "px";
+    el.style.height = height + "px";
+  });
 }
 
 function kitchenSlideHtml(dish, side) {
@@ -1295,8 +1304,46 @@ function wineSlideHtml(dish, side) {
     </div>`;
 }
 
+const ALLERGEN_I18N = {
+  "молоко": { en: "milk", ch: "牛奶" },
+  "лактоза": { en: "lactose", ch: "乳糖" },
+  "глютен": { en: "gluten", ch: "麸质" },
+  "яйца": { en: "eggs", ch: "鸡蛋" },
+  "яйцо": { en: "egg", ch: "鸡蛋" },
+  "горчица": { en: "mustard", ch: "芥末" },
+  "рыба": { en: "fish", ch: "鱼类" },
+  "соя": { en: "soy", ch: "大豆" },
+  "кунжут": { en: "sesame", ch: "芝麻" },
+  "орехи": { en: "nuts", ch: "坚果" },
+  "арахис": { en: "peanuts", ch: "花生" },
+  "ракообразные": { en: "crustaceans", ch: "甲壳类" },
+  "моллюски": { en: "molluscs", ch: "软体类" },
+  "морепродукты": { en: "seafood", ch: "海鲜" },
+  "сульфиты": { en: "sulphites", ch: "亚硫酸盐" },
+  "сельдерей": { en: "celery", ch: "芹菜" },
+  "мёд": { en: "honey", ch: "蜂蜜" },
+  "мед": { en: "honey", ch: "蜂蜜" },
+  "цитрусовые": { en: "citrus", ch: "柑橘类" },
+};
+
+function allergenLabel(value) {
+  const raw = String(value || "").trim();
+  const l = lang();
+  if (l === "ru") return raw;
+  const hit = ALLERGEN_I18N[raw.toLowerCase()];
+  return hit ? hit[l] : raw;
+}
+
+function localizeUnits(value) {
+  const raw = String(value || "");
+  const l = lang();
+  if (l === "ru" || !raw) return raw;
+  const map = l === "en" ? { мл: "ml", л: "l", г: "g", кг: "kg", шт: "pcs" } : { мл: "毫升", л: "升", г: "克", кг: "千克", шт: "件" };
+  return raw.replace(/(^|[\d\s\/.,])(мл|кг|шт|л|г)(?![а-яё])/gi, (m, pre, unit) => pre + map[unit.toLowerCase()]);
+}
+
 function detailInfoHtml(dish) {
-  const allergens = (dish.allergens || []).length ? dish.allergens.join(", ") : ui("no");
+  const allergens = (dish.allergens || []).length ? dish.allergens.map(allergenLabel).join(", ") : ui("no");
   const veg = dish.vegetarian === true ? ui("yes") : ui("no");
   if (dish.section === "wine") {
     const traits = wineTraits(dish);
@@ -1326,7 +1373,7 @@ function detailInfoHtml(dish) {
       ${dishDesc(dish) && dishDesc(dish) !== dishComposition(dish) ? `<p class="item__description is--kitchen">${dishDesc(dish)}</p>` : ""}
       <div class="item__info-container">
         <div class="item__info"><h2 class="item__info-title is--bar">${ui("composition")}</h2><p class="item__description is--bar">${dishComposition(dish)}</p></div>
-        <div class="item__info is--volume"><h2 class="item__info-title is--bar">${ui("volume")}</h2><p class="item__description is--bar">${dish.volume || "—"}</p></div>
+        <div class="item__info is--volume"><h2 class="item__info-title is--bar">${ui("volume")}</h2><p class="item__description is--bar">${dish.volume ? localizeUnits(dish.volume) : "—"}</p></div>
         <div class="item__info">
           <h2 class="item__info-title is--bar is--traits">${ui("characteristics")}</h2>
           ${barTraits(dish)
@@ -1347,7 +1394,7 @@ function detailInfoHtml(dish) {
       <p class="item__description is--kitchen">${dishDesc(dish)}</p>
       <div class="item__info-container">
         ${dish.composition || dish.description ? `<div class="item__info"><h2 class="item__info-title is--bar">${ui("composition")}</h2><p class="item__description is--bar">${dishComposition(dish)}</p></div>` : ""}
-        <div class="item__info is--volume"><h2 class="item__info-title is--bar">${ui("volume")}</h2><p class="item__description is--bar">${dish.volume || "—"}</p></div>
+        <div class="item__info is--volume"><h2 class="item__info-title is--bar">${ui("volume")}</h2><p class="item__description is--bar">${dish.volume ? localizeUnits(dish.volume) : "—"}</p></div>
       </div>`;
   }
   return `
@@ -2009,6 +2056,7 @@ function switchDish(url, side) {
   state.animating = true;
   ensureEases();
   tweenDishBackground(incoming, 1);
+  alignMobileSlides();
   const width = slideShift();
   const dir = side === "prev" ? 1 : -1;
   const info = document.querySelector(".item__info-block.is--current");
