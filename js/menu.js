@@ -710,10 +710,6 @@ function sidebar(active) {
           <a id="search-link" href="${BASE}/search" class="sidebar__menu-item is--options w-inline-block">
             <div class="sidebar__link-text is--option is--out">${ui("search")}</div>
           </a>
-          <a id="cart-link" href="#" class="sidebar__menu-item is--options w-inline-block">
-            <div class="sidebar__link-text is--option is--out">${ui("order")}</div>
-            <div class="cart__item-num is--out">${cartQty()}</div>
-          </a>
           <div class="sidebar__menu-item is--options language">
             <button type="button" class="sidebar__link-language${currentLang === "ru" ? " active" : ""}" data-lang="ru">RU</button>
             <p class="sidebar__link-language separator">|</p>
@@ -1678,7 +1674,16 @@ function bindChrome() {
     syncCartUi();
     openOverlay($("#order-panel"));
   };
-  $("#cart-link")?.addEventListener("click", openOrder);
+  // Sidebar "заказ" was removed; the dine-in order is opened from the header cart button.
+  if (!window.__dubOpenOrderBound) {
+    window.__dubOpenOrderBound = true;
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-dub-open-order]");
+      if (!btn) return;
+      e.preventDefault();
+      openOrder(e);
+    });
+  }
   $("#cart-link-bar")?.addEventListener("click", openOrder);
   $("#order-close")?.addEventListener("click", (e) => {
     e.preventDefault();

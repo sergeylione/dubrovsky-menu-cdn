@@ -661,7 +661,28 @@
     return typeof window.DUBROVSKY_ACCOUNT_BUTTON === "function" ? window.DUBROVSKY_ACCOUNT_BUTTON() : "";
   }
 
+  function dineInQty() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("dub-menu-cart") || "{}");
+      if (!raw || typeof raw !== "object") return 0;
+      return Object.values(raw).reduce((sum, qty) => sum + (Number(qty) || 0), 0);
+    } catch (e) {
+      return 0;
+    }
+  }
+
   function cartBtnMarkup() {
+    // Shown in both modes, between the mode switch and the account icon.
+    if (dlv.mode !== "delivery") {
+      return (
+        '<button type="button" class="dlv-cart dlv-cart--dinein" data-dub-open-order="1" aria-label="' + esc(t("cart")) + '">' +
+        CART_ICON +
+        "<span>" + esc(t("cart")) + "</span>" +
+        '<span class="dlv-cart__dot">·</span>' +
+        '<span class="dlv-cart__count cart__item-num">' + dineInQty() + "</span>" +
+        "</button>"
+      );
+    }
     const stats = cartStats();
     const sumPart = stats.count > 0
       ? '<span class="dlv-cart__dot">·</span><span class="dlv-cart__sum">' + esc(formatRub(stats.subtotal)) + "</span>"
@@ -723,7 +744,7 @@
         if (layoutBtns) navbar.insertBefore(head, layoutBtns);
         else navbar.appendChild(head);
       }
-      head.innerHTML = modeSwitchMarkup() + (isDel ? cartBtnMarkup() : "") + accountBtnMarkup();
+      head.innerHTML = modeSwitchMarkup() + cartBtnMarkup() + accountBtnMarkup();
     } else if (document.querySelector(".main .main__hero, .main .sections-container, .dub-phone-home")) {
       // Start screen (5 columns): no delivery / cart / account panel
       if (existingFloat) existingFloat.remove();
@@ -735,7 +756,7 @@
         existingFloat.className = "dlv-head dlv-head--floating";
         document.body.appendChild(existingFloat);
       }
-      existingFloat.innerHTML = modeSwitchMarkup() + (isDel ? cartBtnMarkup() : "") + accountBtnMarkup();
+      existingFloat.innerHTML = modeSwitchMarkup() + cartBtnMarkup() + accountBtnMarkup();
     }
 
     // 2. Mobile mode bar (below .dub-section-bar or .dub-mobile-brand)
@@ -747,7 +768,7 @@
         mobBar.className = "dlv-mobile-bar";
         mobAnchor.parentNode.insertBefore(mobBar, mobAnchor.nextSibling);
       }
-      mobBar.innerHTML = modeSwitchMarkup() + (isDel ? cartBtnMarkup() : "") + accountBtnMarkup();
+      mobBar.innerHTML = modeSwitchMarkup() + cartBtnMarkup() + accountBtnMarkup();
     }
 
     // 3. Mobile floating bottom cart bar
@@ -775,56 +796,35 @@
     }
   }
 
-  function unavailableHtml(extraClass) {
+  function unavailableHtml(extraClass, action) {
     if (!DELIVERY_ORDERING_PAUSED) return "";
+    // action: "link" (default, yellow "go to delivery"), "none" (checkout drawer only)
+    let actionHtml = '<a class="dlv-unavailable__link" href="https://dubrest.ru/#delivery">' + esc(t("goToDelivery")) + "</a>";
+    if (action === "none") actionHtml = "";
     return '<div class="dlv-unavailable-row' + (extraClass ? " " + extraClass : "") + '">' +
       '<a class="dlv-unavailable" role="status" href="https://dubrest.ru/#delivery">' +
       '<span class="dlv-unavailable__dot" aria-hidden="true"></span>' +
       "<span>" + esc(t("serviceUnavailable")) + "</span></a>" +
-      '<a class="dlv-unavailable__link" href="https://dubrest.ru/#delivery">' + esc(t("goToDelivery")) + "</a>" +
+      actionHtml +
       "</div>";
   }
 
   function mountUnavailableBanner() {
+    // CA-31: one large centred plaque "service unavailable" (no "go to delivery" button)
+    // on catalog, search and dish cards in delivery mode; nothing in the page flow above the cards.
     document.querySelectorAll(".dlv-unavailable-row.dlv-unavailable--page").forEach((el) => el.remove());
     if (!DELIVERY_ORDERING_PAUSED || dlv.mode !== "delivery") return;
-    const html = unavailableHtml("dlv-unavailable--page");
+    const onMenuPage = document.querySelector(
+      ".body--is-categories, .body--is-kitchen-page, .body--is-bar-page, .body--is-wine-page"
+    );
+    if (!onMenuPage) return;
+    const html = unavailableHtml("dlv-unavailable--page", "none");
     if (!html) return;
-    const make = () => {
-      const d = document.createElement("div");
-      d.innerHTML = html;
-      return d.firstElementChild;
-    };
-    const visible = (el) => el && el.getClientRects().length > 0 && getComputedStyle(el).display !== "none";
-    let placed = false;
-    const info = document.querySelector(".list__info-container");
-    if (info) {
-      const b = make();
-      // Below the heading block (not inside it): the heading row is a 1440px-wide flex row,
-      // so an item placed to the right of the title would be off-screen on iPad.
-      info.parentNode.insertBefore(b, info.nextSibling);
-      placed = true;
-    }
-    // Dish / drink / wine cards: the page is a flex row, so an in-flow banner would become a column.
-    if (!placed && document.querySelector(".body--is-kitchen-page, .body--is-bar-page, .body--is-wine-page")) {
-      const b = make();
-      b.classList.add("dlv-unavailable--floating");
-      document.body.appendChild(b);
-      placed = true;
-    }
-    if (!placed) {
-      const bars = [...document.querySelectorAll(".dlv-mobile-bar, .dlv-head")].filter(visible);
-      const bar = bars[0];
-      if (bar && !bar.classList.contains("dlv-head--floating") && bar.parentNode) {
-        bar.parentNode.insertBefore(make(), bar.nextSibling);
-        placed = true;
-      }
-    }
-    if (!placed) {
-      const b = make();
-      b.classList.add("dlv-unavailable--floating");
-      document.body.appendChild(b);
-    }
+    const d = document.createElement("div");
+    d.innerHTML = html;
+    const b = d.firstElementChild;
+    b.classList.add("dlv-unavailable--floating");
+    document.body.appendChild(b);
   }
 
   function mountDeliveryNote() {
@@ -977,7 +977,7 @@
       '<button type="button" class="dlv-drawer__close" data-dlv-close-checkout>' + esc(t("close")) + "</button>" +
       "</div>" +
       '<div class="dlv-drawer__body">' +
-      unavailableHtml("dlv-unavailable--drawer") +
+      unavailableHtml("dlv-unavailable--drawer", "none") +
       '<section class="dlv-sec">' +
       '<div class="dlv-sec__head">' +
       '<h3 class="dlv-sec__title">' + esc(t("orderItems")) + "</h3>" +

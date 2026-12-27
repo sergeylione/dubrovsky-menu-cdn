@@ -1883,3 +1883,51 @@ a.dlv-pay-btn[data-dlv-paused]:focus-visible {
   border-color: #C6A443;
   box-shadow: 0 0 20px rgba(198, 164, 67, 0.45);
 }
+
+/* CA-31: checkout drawer — no "go to delivery" button; the plaque is centred in the notice block */
+.dlv-unavailable-row.dlv-unavailable--drawer {
+  justify-content: center;
+  align-items: center;
+}
+
+/* CA-31: floating "service unavailable" plaque (dish cards) — only the plaque, centred on screen and larger */
+.dlv-unavailable-row.dlv-unavailable--floating {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  padding: 14px 16px;
+  border-radius: 999px;
+  z-index: 90;
+}
+.dlv-unavailable-row.dlv-unavailable--floating > .dlv-unavailable {
+  padding: 18px 40px 17px;
+  font-size: 22px;
+  gap: 14px;
+  letter-spacing: 0.07em;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.dlv-unavailable-row.dlv-unavailable--floating > .dlv-unavailable .dlv-unavailable__dot {
+  width: 11px;
+  height: 11px;
+}
+@media screen and (max-width: 767px) {
+  .dlv-unavailable-row.dlv-unavailable--floating {
+    top: 50%;
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    transform: translate(-50%, -50%);
+    padding: 10px 12px;
+    max-width: calc(100vw - 32px);
+  }
+  .dlv-unavailable-row.dlv-unavailable--floating > .dlv-unavailable {
+    padding: 14px 26px 13px;
+    font-size: 17px;
+    gap: 10px;
+  }
+}

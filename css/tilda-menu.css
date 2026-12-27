@@ -13090,3 +13090,64 @@ body:has(#app) .dub-search .dub-search__results a > span:first-child,
   text-shadow: 0 0 14px rgba(198, 164, 67, 0.58);
   outline: none;
 }
+
+/* CA-31: left sidebar — "заказ" removed, "поиск" moved down directly above RU | EN | CH */
+@media screen and (min-width: 768px) {
+  .sidebar .sidebar__content > .sidebar__menu-content {
+    flex: 0 1 auto;
+  }
+  .sidebar .sidebar__content > .sidebar__options {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+}
+
+/* CA-31: sidebar "поиск" — larger and exactly as wide as the RU | EN | CH switch */
+@media screen and (min-width: 768px) {
+  .sidebar .sidebar__options > #search-link {
+    box-sizing: border-box;
+    align-self: stretch;
+    width: 100% !important;
+    max-width: 100% !important;
+    justify-content: center !important;
+    min-height: 76px;
+    padding: 18px 0 !important;
+    border-radius: 12px;
+    transition: box-shadow 0.24s ease;
+  }
+  .sidebar .sidebar__options > #search-link .sidebar__link-text {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    font-size: 22px !important;
+    line-height: 1.2 !important;
+    letter-spacing: 0.08em;
+    text-align: center !important;
+    transition: color 0.24s ease, text-shadow 0.24s ease;
+  }
+}
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .sidebar .sidebar__options > #search-link {
+    min-height: 44px;
+    padding: 8px 0 !important;
+  }
+  .sidebar .sidebar__options > #search-link .sidebar__link-text {
+    font-size: 15px !important;
+    letter-spacing: 0.04em;
+  }
+}
+@media (hover: hover) and (min-width: 768px) {
+  .sidebar .sidebar__options > #search-link:hover {
+    box-shadow: 0 0 18px rgba(198, 164, 67, 0.38), 0 0 6px rgba(198, 164, 67, 0.28);
+  }
+  .sidebar .sidebar__options > #search-link:hover .sidebar__link-text {
+    color: #C6A443 !important;
+    -webkit-text-fill-color: #C6A443;
+    text-shadow: 0 0 14px rgba(198, 164, 67, 0.58);
+  }
+}
+.sidebar .sidebar__options > #search-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 18px rgba(198, 164, 67, 0.38);
+}
