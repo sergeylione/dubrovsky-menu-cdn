@@ -13375,3 +13375,14 @@ body:has(#app) #app .dub-section-bar a.dub-section-bar__link.is--current,
     filter: drop-shadow(0 0 6px rgba(198, 164, 67, 0.75)) drop-shadow(0 0 14px rgba(198, 164, 67, 0.4));
   }
 }
+
+/* ===== CA-50: стартовый экран /menu — переключатель RU / EN / CH убран рядом с логотипом на всех ширинах
+   (телефон <= 767px и планшет с бежевой шапкой 768–1023px). В каталоге (строка разделов, перед «поиск»)
+   и на карточке блюда переключатель остаётся видимым и рабочим. ===== */
+.dub-phone-home .dub-lang--home,
+.main__hero .dub-lang--desktop-home,
+.main__hero .dub-lang--home,
+.dub-lang--home,
+.dub-lang--desktop-home {
+  display: none !important;
+}
