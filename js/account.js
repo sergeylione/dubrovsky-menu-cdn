@@ -15,6 +15,9 @@
   const STORAGE_DINEIN_SEQ = "dub-guest-dinein-seq";
   const STORAGE_LEGACY = "dub-guest-account";
   const STORAGE_LAST_ORDER = "dub-delivery-last-order";
+  const STORAGE_GUEST_ORDERS = "dub-delivery-guest-orders";
+  const STORAGE_LIVE_ORDER = "dub-delivery-live-order";
+  const SS_CHECKOUT_RETURN = "dub-yandex-return-checkout";
   const YANDEX_CLIENT_ID = "d66c590d76eb41778abe185f8f6ae2c0";
   const YANDEX_AUTHORIZE = "https://oauth.yandex.ru/authorize";
   const YANDEX_INFO = "https://login.yandex.ru/info?format=json";
@@ -91,6 +94,19 @@
       delivered: "доставлен",
       pickedUp: "выдан",
       paidVia: "Яндекс Пэй",
+      livePayment: "Оплата",
+      payPending: "ожидает оплаты",
+      payPaid: "оплачен",
+      payFailed: "ошибка оплаты",
+      payRefunded: "возврат",
+      stNew: "ожидает подтверждения",
+      stAccepted: "заказ принят",
+      stCooking: "готовится",
+      stCourier: "курьер в пути",
+      stPickupReady: "готов к выдаче",
+      stDelivered: "доставлен",
+      stCanceled: "отменён",
+      liveUpdated: "статус обновляется автоматически",
       city: "Благовещенск",
       defaultBadge: "по умолчанию",
       setDefault: "сделать основным",
@@ -198,6 +214,19 @@
       delivered: "delivered",
       pickedUp: "picked up",
       paidVia: "Yandex Pay",
+      livePayment: "Payment",
+      payPending: "awaiting payment",
+      payPaid: "paid",
+      payFailed: "payment failed",
+      payRefunded: "refunded",
+      stNew: "awaiting confirmation",
+      stAccepted: "order accepted",
+      stCooking: "cooking",
+      stCourier: "courier on the way",
+      stPickupReady: "ready for pickup",
+      stDelivered: "delivered",
+      stCanceled: "canceled",
+      liveUpdated: "status updates automatically",
       city: "Blagoveshchensk",
       defaultBadge: "default",
       setDefault: "set as default",
@@ -305,6 +334,19 @@
       delivered: "已送达",
       pickedUp: "已取餐",
       paidVia: "Yandex Pay",
+      livePayment: "支付",
+      payPending: "等待支付",
+      payPaid: "已支付",
+      payFailed: "支付失败",
+      payRefunded: "已退款",
+      stNew: "等待确认",
+      stAccepted: "订单已接受",
+      stCooking: "正在制作",
+      stCourier: "骑手配送中",
+      stPickupReady: "可取餐",
+      stDelivered: "已送达",
+      stCanceled: "已取消",
+      liveUpdated: "状态自动更新",
       city: "布拉戈维申斯克",
       defaultBadge: "默认",
       setDefault: "设为默认",
@@ -498,7 +540,7 @@
   /* ---------- Account state (per Yandex user) ---------- */
   function defaultUserData() {
     return {
-      profile: { name: "", phone: "", email: "", avatar: "" },
+      profile: { name: "", phone: "", email: "", avatar: "", yandexName: "", yandexPhone: "" },
       addresses: [],
       orders: [],
       activeOrder: null,
@@ -543,7 +585,7 @@
   function loadUserData(id) {
     const raw = readJson(userKey(id));
     const data = Object.assign(defaultUserData(), raw || {});
-    data.profile = Object.assign({ name: "", phone: "", email: "", avatar: "" }, data.profile || {});
+    data.profile = Object.assign({ name: "", phone: "", email: "", avatar: "", yandexName: "", yandexPhone: "" }, data.profile || {});
     if (!Array.isArray(data.addresses)) data.addresses = [];
     if (!Array.isArray(data.orders)) data.orders = [];
     // Never show legacy demo records
@@ -637,25 +679,127 @@
     }
   }
 
-  function syncPlacedOrders() {
-    const last = readLastOrder();
-    if (!last || !last.orderId) return false;
-    if (!acc.loggedIn || !acc.userId) return false;
-    if (acc.seenLastOrderId === last.orderId) return false;
-    const known =
-      (acc.activeOrder && acc.activeOrder.orderId === last.orderId) ||
-      acc.orders.some((o) => o.orderId === last.orderId);
-    acc.seenLastOrderId = last.orderId;
-    if (!known) {
-      if (acc.activeOrder && !isCompleted(acc.activeOrder)) {
-        acc.orders.unshift(Object.assign({}, acc.activeOrder, { status: "delivered" }));
-      } else if (acc.activeOrder) {
-        acc.orders.unshift(acc.activeOrder);
-      }
-      acc.activeOrder = Object.assign({}, last, { status: "active" });
+  function isLive(o) {
+    return Boolean(o && o.live && o.token);
+  }
+
+  function readGuestOrders() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_GUEST_ORDERS) || "[]");
+      return Array.isArray(raw) ? raw.filter((x) => x && x.orderId && x.token) : [];
+    } catch {
+      return [];
     }
-    saveState();
-    return true;
+  }
+
+  function writeGuestOrders(list) {
+    try {
+      localStorage.setItem(STORAGE_GUEST_ORDERS, JSON.stringify(list.slice(0, 60)));
+    } catch {}
+  }
+
+  function readLivePointer() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_LIVE_ORDER) || "null");
+      return raw && raw.orderId && raw.token ? { orderId: String(raw.orderId), token: String(raw.token) } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function belongsToCurrentUser(rec) {
+    if (!acc.loggedIn || !acc.userId) return false;
+    if (rec.yandexId) return String(rec.yandexId) === String(acc.userId);
+    if (rec.email && acc.profile && acc.profile.email) return String(rec.email).toLowerCase() === String(acc.profile.email).toLowerCase();
+    return false;
+  }
+
+  function fromDeviceRecord(rec) {
+    return {
+      orderId: String(rec.orderId),
+      token: String(rec.token),
+      live: true,
+      number: rec.number || rec.orderId,
+      items: Array.isArray(rec.items) ? rec.items : [],
+      total: Number(rec.total) || 0,
+      subtotal: Number(rec.subtotal) || 0,
+      fee: Number(rec.fee) || 0,
+      createdAt: rec.createdAt || new Date().toISOString(),
+      status: rec.status || "new",
+      statusTexts: rec.statusTexts || null,
+      paymentStatus: rec.paymentStatus || "pending",
+      deliveryType: rec.deliveryType === "pickup" ? "pickup" : "courier",
+      address: rec.address || "",
+      etaMin: rec.etaMin,
+      etaMax: rec.etaMax,
+      final: Boolean(rec.final),
+      yandexId: rec.yandexId ? String(rec.yandexId) : "",
+    };
+  }
+
+  function syncPlacedOrders() {
+    if (!acc.loggedIn || !acc.userId) return false;
+    let changed = false;
+    const device = readGuestOrders();
+
+    // Legacy pointer written by the live status card: bind an unowned device order to the
+    // Yandex ID that is signed in now (only once; afterwards it belongs to that account).
+    const ptr = readLivePointer();
+    if (ptr && !device.some((x) => String(x.orderId) === ptr.orderId)) {
+      device.unshift({ orderId: ptr.orderId, token: ptr.token, yandexId: String(acc.userId), email: acc.profile.email || "", live: true, status: "new", createdAt: new Date().toISOString() });
+      writeGuestOrders(device);
+      changed = true;
+    } else if (ptr) {
+      const rec = device.find((x) => String(x.orderId) === ptr.orderId);
+      if (rec && !rec.yandexId) {
+        rec.yandexId = String(acc.userId);
+        rec.email = rec.email || acc.profile.email || "";
+        writeGuestOrders(device);
+        changed = true;
+      }
+    }
+
+    if (!Array.isArray(acc.orders)) acc.orders = [];
+    for (const rec of device) {
+      if (!belongsToCurrentUser(rec)) continue;
+      const id = String(rec.orderId);
+      const existing = (acc.activeOrder && String(acc.activeOrder.orderId) === id ? acc.activeOrder : null) || acc.orders.find((o) => String(o.orderId) === id);
+      if (existing) {
+        if (!existing.token && rec.token) {
+          Object.assign(existing, { token: rec.token, live: true });
+          changed = true;
+        }
+        if (!existing.deliveryType && rec.deliveryType) existing.deliveryType = rec.deliveryType;
+        if (!existing.address && rec.address) existing.address = rec.address;
+        if ((!existing.items || !existing.items.length) && rec.items && rec.items.length) existing.items = rec.items;
+        continue;
+      }
+      acc.orders.unshift(fromDeviceRecord(rec));
+      changed = true;
+    }
+
+    // Older checkout flow stored the last order in dub-delivery-last-order.
+    const last = readLastOrder();
+    if (last && last.orderId && acc.seenLastOrderId !== last.orderId) {
+      acc.seenLastOrderId = last.orderId;
+      const known =
+        (acc.activeOrder && acc.activeOrder.orderId === last.orderId) ||
+        acc.orders.some((o) => o.orderId === last.orderId) ||
+        device.some((x) => String(x.orderId) === String(last.orderId));
+      if (!known) {
+        acc.orders.unshift(Object.assign({}, last, { status: last.status || "new" }));
+      }
+      changed = true;
+    }
+    if (changed) {
+      rebalanceOrders();
+      saveState();
+    }
+    return changed;
+  }
+
+  function liveFinal(o) {
+    return o.status === "delivered" || o.status === "canceled";
   }
 
   function orderAgeMin(o) {
@@ -664,19 +808,16 @@
 
   function isCompleted(o) {
     if (!o) return true;
-    if (o.status === "delivered") return true;
+    if (isDineIn(o)) return false;
+    if (isLive(o)) return liveFinal(o) || Boolean(o.final);
+    if (o.status === "delivered" || o.status === "canceled") return true;
     return orderAgeMin(o) > (Number(o.etaMax) || 45) + 15;
   }
 
-  function activeOrder() {
-    if (acc.activeOrder && !isCompleted(acc.activeOrder)) return acc.activeOrder;
-    return null;
-  }
-
-  function historyOrders() {
-    const list = acc.orders.slice();
-    if (acc.activeOrder && isDineIn(acc.activeOrder)) list.unshift(Object.assign({}, acc.activeOrder));
-    else if (acc.activeOrder && isCompleted(acc.activeOrder)) list.unshift(Object.assign({}, acc.activeOrder, { status: "delivered" }));
+  function allDeliveryOrders() {
+    const list = [];
+    if (acc.activeOrder && !isDineIn(acc.activeOrder)) list.push(acc.activeOrder);
+    for (const o of acc.orders || []) if (o && !isDineIn(o)) list.push(o);
     const seen = new Set();
     return list
       .filter((o) => {
@@ -687,14 +828,126 @@
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   }
 
+  // activeOrder = newest delivery order still in progress; everything else lives in orders.
+  function rebalanceOrders() {
+    const dineInActive = acc.activeOrder && isDineIn(acc.activeOrder) ? acc.activeOrder : null;
+    const delivery = allDeliveryOrders();
+    const current = delivery.find((o) => !isCompleted(o)) || null;
+    acc.orders = (acc.orders || []).filter((o) => o && isDineIn(o));
+    for (const o of delivery) if (o !== current) acc.orders.push(o);
+    if (current && dineInActive && !acc.orders.some((o) => o.orderId === dineInActive.orderId)) acc.orders.push(dineInActive);
+    acc.activeOrder = current || dineInActive;
+  }
+
+  function activeOrder() {
+    if (!acc.loggedIn) return null;
+    if (acc.activeOrder && isDineIn(acc.activeOrder)) return acc.activeOrder;
+    if (acc.activeOrder && !isCompleted(acc.activeOrder)) return acc.activeOrder;
+    return null;
+  }
+
+  function historyOrders() {
+    if (!acc.loggedIn) return [];
+    const list = (acc.orders || []).slice();
+    if (acc.activeOrder) list.unshift(acc.activeOrder);
+    const seen = new Set();
+    return list
+      .filter((o) => {
+        if (!o || seen.has(o.orderId)) return false;
+        seen.add(o.orderId);
+        return true;
+      })
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  }
+
   function orderStage(o) {
     // 0 paid, 1 kitchen, 2 cooking, 3 courier/ready, 4 done
+    if (isLive(o)) {
+      const map = { new: 0, accepted: 1, cooking: 2, courier: 3, delivered: 4, canceled: 4 };
+      return map[o.status] != null ? map[o.status] : 0;
+    }
     const age = orderAgeMin(o);
     if (isCompleted(o)) return 4;
     if (age < 1) return 0;
     if (age < 4) return 1;
     if (age < 15) return 2;
     return 3;
+  }
+
+  function liveStatusLabel(o) {
+    const l = currentLang();
+    if (o.statusTexts && o.statusTexts[l]) return o.statusTexts[l];
+    const pickup = o.deliveryType === "pickup";
+    const key = {
+      new: "stNew",
+      accepted: "stAccepted",
+      cooking: "stCooking",
+      courier: pickup ? "stPickupReady" : "stCourier",
+      delivered: "stDelivered",
+      canceled: "stCanceled",
+    }[o.status];
+    return key ? t(key) : String(o.status || "");
+  }
+
+  function paymentLabel(o) {
+    const key = { pending: "payPending", paid: "payPaid", failed: "payFailed", refunded: "payRefunded" }[o.paymentStatus || "pending"];
+    return key ? t(key) : String(o.paymentStatus || "");
+  }
+
+  /* ---------- Live status sync: GET /api/public/orders/:id?t=… ---------- */
+  let liveSyncBusy = false;
+  async function syncLiveStatuses() {
+    if (!acc.loggedIn || liveSyncBusy) return false;
+    const targets = historyOrders().filter((o) => isLive(o) && !(liveFinal(o) && o.final));
+    if (!targets.length) return false;
+    liveSyncBusy = true;
+    let changed = false;
+    try {
+      for (const o of targets.slice(0, 20)) {
+        try {
+          const res = await fetch("/api/public/orders/" + encodeURIComponent(o.orderId) + "?t=" + encodeURIComponent(o.token), { cache: "no-store", credentials: "same-origin" });
+          if (res.status === 404) continue;
+          if (!res.ok) continue;
+          const d = await res.json();
+          if (!d || !d.orderId) continue;
+          const before = JSON.stringify([o.status, o.paymentStatus, o.total, (o.items || []).length, o.final]);
+          o.status = d.status || o.status;
+          o.statusTexts = d.statusTexts || o.statusTexts || null;
+          o.paymentStatus = d.paymentStatus || o.paymentStatus;
+          if (d.fulfillment) o.deliveryType = d.fulfillment === "pickup" ? "pickup" : "courier";
+          if (Array.isArray(d.items) && d.items.length) {
+            o.items = d.items.map((it) => {
+              const prev = (o.items || []).find((x) => x.id === it.id) || {};
+              return Object.assign({}, prev, it);
+            });
+          }
+          if (d.total != null) o.total = d.total;
+          if (d.createdAt) o.createdAt = d.createdAt;
+          if (d.number) o.number = d.number;
+          o.final = Boolean(d.final);
+          if (d.etaMin != null) o.etaMin = d.etaMin;
+          if (d.etaMax != null) o.etaMax = d.etaMax;
+          if (JSON.stringify([o.status, o.paymentStatus, o.total, (o.items || []).length, o.final]) !== before) changed = true;
+        } catch {}
+      }
+    } finally {
+      liveSyncBusy = false;
+    }
+    if (changed) {
+      rebalanceOrders();
+      saveState();
+      refreshDelivery();
+    }
+    return changed;
+  }
+
+  function refreshLiveOrders() {
+    const merged = syncPlacedOrders();
+    return syncLiveStatuses().then((changed) => {
+      if ((merged || changed) && ui.open) render();
+      else if (merged) refreshDelivery();
+      return merged || changed;
+    });
   }
 
   /* ---------- Header button ---------- */
@@ -817,6 +1070,8 @@
   function activeCardHtml(o) {
     if (isDineIn(o)) return dineInActiveCardHtml(o);
     const isCourier = o.deliveryType !== "pickup";
+    const liveOrder = isLive(o);
+    const canceled = liveOrder && o.status === "canceled";
     const stage = orderStage(o);
     const created = new Date(o.createdAt || Date.now());
     const steps = [
@@ -826,16 +1081,25 @@
       isCourier ? t("stepCourier") : t("stepPickupReady"),
     ];
     const offsets = [0, 1, 4, Math.max(10, (Number(o.etaMin) || 35) - 15)];
-    const track =
-      '<ol class="acc-track">' +
-      steps
-        .map((name, i) => {
-          const cls = i < stage ? " is--done" : i === stage ? " is--current" : "";
-          const time = i <= stage ? hhmm(new Date(created.getTime() + offsets[i] * 60000)) : "";
-          return '<li class="acc-track__step' + cls + '"><span class="acc-track__dot"></span><span>' + esc(name) + '</span><span class="acc-track__time">' + esc(time) + "</span></li>";
-        })
-        .join("") +
-      "</ol>";
+    const liveSteps = [t("stNew"), t("stAccepted"), t("stCooking"), isCourier ? t("stCourier") : t("stPickupReady"), isCourier ? t("stDelivered") : t("stepPicked")];
+    const track = canceled
+      ? ""
+      : '<ol class="acc-track">' +
+        (liveOrder ? liveSteps : steps)
+          .map((name, i) => {
+            const done = liveOrder ? i < stage || (stage === 4 && i <= 4) : i < stage;
+            const cls = done ? " is--done" : i === stage ? " is--current" : "";
+            const time = liveOrder ? "" : i <= stage ? hhmm(new Date(created.getTime() + offsets[i] * 60000)) : "";
+            return '<li class="acc-track__step' + cls + '"><span class="acc-track__dot"></span><span>' + esc(name) + '</span><span class="acc-track__time">' + esc(time) + "</span></li>";
+          })
+          .join("") +
+        "</ol>";
+    const liveHead = liveOrder
+      ? '<div class="acc-live-status' + (canceled ? " is--canceled" : "") + '" data-acc-live-status="' + esc(o.status) + '">' +
+        '<span class="acc-live-status__dot" aria-hidden="true"></span><span class="acc-live-status__text">' + esc(liveStatusLabel(o)) + "</span>" +
+        '<span class="acc-live-status__pay">' + esc(t("livePayment")) + ": " + esc(paymentLabel(o)) + "</span>" +
+        "</div>"
+      : "";
     const etaStart = new Date(created.getTime() + (Number(o.etaMin) || 35) * 60000);
     const etaEnd = new Date(created.getTime() + (Number(o.etaMax) || 45) * 60000);
     const courierBlock = isCourier
@@ -847,11 +1111,12 @@
       '<div class="acc-card acc-card--active" data-acc-active-order="' + esc(o.orderId) + '">' +
       '<div class="acc-card__top">' +
       "<div>" +
-      '<div class="acc-order-id">' + esc(t("orderNum")) + esc(o.orderId) + "</div>" +
-      '<div class="acc-order-date">' + esc(formatDate(o.createdAt)) + " · " + esc(isCourier ? t("courier") : t("pickup")) + " · " + esc(t("paidVia")) + "</div>" +
+      '<div class="acc-order-id">' + esc(t("orderNum")) + esc(o.number || o.orderId) + "</div>" +
+      '<div class="acc-order-date">' + esc(formatDate(o.createdAt)) + " · " + esc(isCourier ? t("courier") : t("pickup")) + " · " + esc(liveOrder ? paymentLabel(o) : t("paidVia")) + "</div>" +
       "</div>" +
       '<div class="acc-order-total">' + esc(formatRub(o.total)) + "</div>" +
       "</div>" +
+      liveHead +
       track +
       '<div class="acc-meta-grid">' +
       '<div><span class="acc-label">' + esc(t("eta")) + '</span><div class="acc-eta">' + esc(hhmm(etaStart)) + "–" + esc(hhmm(etaEnd)) + "</div>" +
@@ -872,17 +1137,26 @@
     const isCourier = !dinein && o.deliveryType !== "pickup";
     const names = (o.items || []).map((it) => dishName(it.id, it.name) + (it.qty > 1 ? " × " + it.qty : "")).join(" · ");
     const where = dinein ? t("pickupPoint") : isCourier ? t("city") + (o.address ? ", " + o.address : "") : t("pickupPoint");
-    const pill = dinein ? t("savedPill") : isCourier ? t("delivered") : t("pickedUp");
+    let pill = dinein ? t("savedPill") : isCourier ? t("delivered") : t("pickedUp");
+    let pillCls = " acc-pill--muted";
+    if (!dinein && isLive(o)) {
+      pill = liveStatusLabel(o);
+      pillCls = isCompleted(o) ? " acc-pill--muted" : " acc-pill--live";
+    } else if (!dinein && o.status && !isCompleted(o)) {
+      pill = liveStatusLabel(o);
+      pillCls = " acc-pill--live";
+    }
+    const payLine = !dinein && isLive(o) ? " · " + t("livePayment") + ": " + paymentLabel(o) : "";
     return (
       '<div class="acc-card" data-acc-history-order="' + esc(o.orderId) + '">' +
       '<div class="acc-card__top">' +
       "<div>" +
-      '<div class="acc-order-id">' + esc(t("orderNum")) + esc(o.orderId) + "</div>" +
-      '<div class="acc-order-date">' + esc(formatDate(o.createdAt)) + " · " + esc(orderKindLabel(o)) + "</div>" +
+      '<div class="acc-order-id">' + esc(t("orderNum")) + esc(o.number || o.orderId) + "</div>" +
+      '<div class="acc-order-date">' + esc(formatDate(o.createdAt)) + " · " + esc(orderKindLabel(o)) + esc(payLine) + "</div>" +
       "</div>" +
       '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">' +
       '<div class="acc-order-total" style="font-size:22px">' + esc(formatRub(o.total)) + "</div>" +
-      '<span class="acc-pill acc-pill--muted">' + esc(pill) + "</span>" +
+      '<span class="acc-pill' + pillCls + '">' + esc(pill) + "</span>" +
       "</div>" +
       "</div>" +
       '<div class="acc-hist__items">' + esc(names) + "</div>" +
@@ -1014,6 +1288,10 @@
     );
   }
 
+  function rebalanceIfLogged() {
+    if (acc.loggedIn) rebalanceOrders();
+  }
+
   function render() {
     const ov = ensureOverlay();
     if (!ui.open) {
@@ -1022,6 +1300,7 @@
       return;
     }
     syncPlacedOrders();
+    rebalanceIfLogged();
     const logged = acc.loggedIn;
     const tabs = [
       ["active", t("tabActive")],
@@ -1069,6 +1348,7 @@
   /* ---------- Actions ---------- */
   function openAccount(tab) {
     ui.open = true;
+    if (acc.loggedIn) refreshLiveOrders();
     ui.error = "";
     if (tab) acc.tab = tab;
     // Close delivery drawer/status if open so panels don't stack
@@ -1132,10 +1412,17 @@
   }
   captureOAuthHashFallback();
 
-  function startYandexLogin() {
+  function startYandexLogin(opts) {
+    const fromCheckout = Boolean(opts && opts.checkout);
     const h = String(location.hash || "");
     ssSet(SS_RETURN, h.startsWith("#/") ? h : "");
-    ssSet(SS_OPEN, "1");
+    if (fromCheckout) {
+      ssSet(SS_CHECKOUT_RETURN, "1");
+      ssDel(SS_OPEN);
+    } else {
+      ssDel(SS_CHECKOUT_RETURN);
+      ssSet(SS_OPEN, "1");
+    }
     const redirect = location.origin + location.pathname;
     // After an explicit «Выйти» ask Yandex to show the account chooser instead of silently
     // signing the guest back into the previous account.
@@ -1145,6 +1432,7 @@
       YANDEX_AUTHORIZE +
         "?response_type=token&client_id=" + encodeURIComponent(YANDEX_CLIENT_ID) +
         "&redirect_uri=" + encodeURIComponent(redirect) +
+        "&scope=" + encodeURIComponent("login:info login:default_phone login:email login:avatar") +
         "&force_confirm=" + (forceConfirm ? "yes" : "no")
     );
   }
@@ -1192,6 +1480,8 @@
       email: String(info.default_email || (info.emails && info.emails[0]) || ""),
       avatar: yandexAvatar(info),
     };
+    fresh.yandexName = fresh.name;
+    fresh.yandexPhone = fresh.phone;
     // Keep what the guest edited in the profile; fill gaps from Yandex.
     const prof = Object.assign({}, fresh, {});
     for (const k of ["name", "phone", "email"]) {
@@ -1214,7 +1504,33 @@
     syncPlacedOrders();
     saveState();
     if (defaultAddress()) applyDefaultAddressToCheckout(false);
+    syncPlacedOrders();
     refreshDelivery();
+    const backToCheckout = ssGet(SS_CHECKOUT_RETURN) === "1";
+    lastLoginReturnedToCheckout = backToCheckout;
+    ssDel(SS_CHECKOUT_RETURN);
+    notifyAccountChanged("login", backToCheckout);
+    refreshLiveOrders();
+  }
+
+  let lastLoginReturnedToCheckout = false;
+
+  function notifyAccountChanged(reason, returnToCheckout) {
+    try {
+      window.dispatchEvent(new CustomEvent("dub-account-changed", { detail: { reason, loggedIn: Boolean(acc.loggedIn), returnToCheckout: Boolean(returnToCheckout) } }));
+    } catch {}
+  }
+
+  function getGuest() {
+    if (!acc.loggedIn || !acc.userId) return { loggedIn: false };
+    const p = acc.profile || {};
+    return {
+      loggedIn: true,
+      userId: String(acc.userId),
+      name: String(p.yandexName || p.name || "").trim(),
+      phone: String(p.yandexPhone || p.phone || "").trim(),
+      email: String(p.email || "").trim(),
+    };
   }
 
   async function finishOAuthReturn() {
@@ -1240,7 +1556,12 @@
     try {
       const info = await fetchYandexProfile(payload.access_token);
       applyYandexLogin(info, payload.access_token, payload.expires_in);
-      openAccount("active");
+      if (lastLoginReturnedToCheckout) {
+        // delivery.js reopens the checkout drawer on dub-account-changed.
+        ui.open = false;
+      } else {
+        openAccount("active");
+      }
     } catch (e) {
       console.error("[dubrovsky-account] Yandex ID sign-in failed:", e);
       ui.authBusy = false;
@@ -1260,11 +1581,28 @@
     try {
       const info = await fetchYandexProfile(acc.token);
       if (String(info.id) !== String(acc.userId)) return;
+      let changed = false;
       const av = yandexAvatar(info);
       if (av !== acc.profile.avatar) {
         acc.profile.avatar = av;
+        changed = true;
+      }
+      const nm = yandexName(info);
+      const ph = yandexPhone(info);
+      if (nm && nm !== acc.profile.yandexName) {
+        acc.profile.yandexName = nm;
+        if (!acc.profile.name) acc.profile.name = nm;
+        changed = true;
+      }
+      if (ph && ph !== acc.profile.yandexPhone) {
+        acc.profile.yandexPhone = ph;
+        if (!acc.profile.phone) acc.profile.phone = ph;
+        changed = true;
+      }
+      if (changed) {
         saveState();
         refreshDelivery();
+        notifyAccountChanged("profile");
         if (ui.open) render();
       }
     } catch (e) {
@@ -1295,6 +1633,7 @@
     saveState();
     render();
     refreshDelivery();
+    notifyAccountChanged("logout");
   }
 
   /* ---------- Dine-in orders saved from the table order panel ---------- */
@@ -1658,24 +1997,26 @@
     "click",
     (e) => {
       if (e.target.closest("[data-dlv-submit]")) {
-        setTimeout(() => {
-          const changed = syncPlacedOrders();
-          if (changed) refreshDelivery();
-          if (ui.open) render();
-        }, 700);
+        setTimeout(() => refreshLiveOrders(), 900);
+        setTimeout(() => refreshLiveOrders(), 3000);
       }
     },
     true
   );
 
-  // Live timeline refresh while the active-order tab is open
+  window.addEventListener("dub-guest-orders-changed", () => {
+    refreshLiveOrders();
+  });
+
+  // Live status refresh for the signed-in guest (real statuses from /api/public/orders)
   setInterval(() => {
-    if (!ui.open || !acc.loggedIn) return;
-    if (acc.tab !== "active") return;
+    if (!acc.loggedIn || document.hidden) return;
     const focused = document.activeElement;
     if (focused && focused.closest && focused.closest("#acc-overlay input")) return;
-    render();
-  }, 30000);
+    refreshLiveOrders().then(() => {
+      if (ui.open && acc.tab !== "addresses" && acc.tab !== "profile") render();
+    });
+  }, 5000);
 
   /* ---------- Init ---------- */
   async function loadMenu() {
@@ -1693,6 +2034,7 @@
       syncPlacedOrders();
       refreshDelivery();
       if (ui.open) render();
+      refreshLiveOrders();
     } catch (err) {
       console.error("[dubrovsky-account] Failed to load menu data:", err);
     }
@@ -1702,7 +2044,7 @@
     ensureOverlay();
     refreshDelivery();
     loadMenu();
-    finishOAuthReturn().then(() => refreshYandexProfile());
+    finishOAuthReturn().then(() => refreshYandexProfile()).then(() => refreshLiveOrders());
     const params = new URLSearchParams(location.search);
     if (params.get("account") === "1" || location.hash.includes("account")) {
       setTimeout(() => openAccount(), 600);
@@ -1718,6 +2060,8 @@
     repeatOrder,
     saveDineInOrder,
     isLoggedIn: () => Boolean(acc.loggedIn),
+    getGuest,
+    refreshOrders: refreshLiveOrders,
     startYandexLogin,
   };
 

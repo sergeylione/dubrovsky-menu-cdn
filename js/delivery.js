@@ -25,6 +25,8 @@
   const LIVE_STATUS_POLL_MS = 5000;
   const DELIVERY_FLAG_POLL_MS = 30000;
   const STORAGE_LIVE_ORDER = "dub-delivery-live-order";
+  const STORAGE_GUEST_ORDERS = "dub-delivery-guest-orders"; // orders placed on this device, bound to a Yandex ID
+  const SS_CHECKOUT_RETURN = "dub-yandex-return-checkout";
 
   const I18N = {
     ru: {
@@ -35,6 +37,10 @@
       guestPhoneLabel: "телефон",
       guestPhonePlaceholder: "+7 (___) ___-__-__",
       guestFieldsRequired: "Укажите имя и телефон",
+      authRequiredTitle: "Для оформления заказа войдите через Яндекс ID",
+      authRequiredText: "Имя и номер телефона подставятся из вашего профиля Яндекс ID.",
+      authRequiredBtn: "Войти через Яндекс ID",
+      authFromYandex: "Данные из Яндекс ID",
       orderSendFailed: "Не удалось оформить заказ, попробуйте ещё раз",
       paymentLinkFailed: "Заказ создан, но страница оплаты не открылась",
       liveOrderTitle: "Ваш заказ",
@@ -130,6 +136,10 @@
       guestPhoneLabel: "phone",
       guestPhonePlaceholder: "+7 (___) ___-__-__",
       guestFieldsRequired: "Please enter your name and phone",
+      authRequiredTitle: "Sign in with Yandex ID to place your order",
+      authRequiredText: "Your name and phone number will be filled in from your Yandex ID profile.",
+      authRequiredBtn: "Sign in with Yandex ID",
+      authFromYandex: "Details from Yandex ID",
       orderSendFailed: "Could not place the order, please try again",
       paymentLinkFailed: "Order created, but the payment page did not open",
       liveOrderTitle: "Your order",
@@ -219,6 +229,10 @@
       guestPhoneLabel: "电话",
       guestPhonePlaceholder: "+7 (___) ___-__-__",
       guestFieldsRequired: "请填写姓名和电话",
+      authRequiredTitle: "请先通过 Yandex ID 登录后再下单",
+      authRequiredText: "您的姓名和电话号码将从 Yandex ID 个人资料中自动填写。",
+      authRequiredBtn: "使用 Yandex ID 登录",
+      authFromYandex: "来自 Yandex ID 的信息",
       orderSendFailed: "下单失败，请重试",
       paymentLinkFailed: "订单已创建，但支付页面未能打开",
       liveOrderTitle: "您的订单",
@@ -955,6 +969,104 @@
     });
   }
 
+  /* ---------- Yandex ID gate for checkout ---------- */
+  function yandexGuest() {
+    const a = window.DUBROVSKY_ACCOUNT;
+    if (!a || typeof a.getGuest !== "function") return null;
+    try {
+      const g = a.getGuest();
+      return g && g.loggedIn && g.userId ? g : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function isYandexAuthorized() {
+    return Boolean(yandexGuest());
+  }
+
+  function startYandexLoginFromCheckout() {
+    try {
+      sessionStorage.setItem(SS_CHECKOUT_RETURN, "1");
+    } catch {}
+    const a = window.DUBROVSKY_ACCOUNT;
+    if (a && typeof a.startYandexLogin === "function") {
+      a.startYandexLogin({ checkout: true });
+      return;
+    }
+    if (a && typeof a.open === "function") a.open();
+  }
+
+  function normalizePhone(raw) {
+    const src = String(raw || "").trim();
+    if (!src) return "";
+    let d = src.replace(/\D/g, "");
+    if (d.length === 11 && (d[0] === "7" || d[0] === "8")) {
+      d = "7" + d.slice(1);
+      const p = d.slice(1);
+      return "+7 (" + p.slice(0, 3) + ") " + p.slice(3, 6) + "-" + p.slice(6, 8) + "-" + p.slice(8, 10);
+    }
+    return src[0] === "+" ? src : "+" + d;
+  }
+
+  // Keep checkout name/phone in sync with the Yandex ID session.
+  function syncGuestDraft() {
+    const g = yandexGuest();
+    const d = dlv.draft;
+    let changed = false;
+    if (!g) {
+      // Signed out (or never signed in): drop data that belonged to a Yandex ID session.
+      if (d.yandexUser) {
+        if (d.name) { d.name = ""; changed = true; }
+        if (d.phone) { d.phone = ""; changed = true; }
+        delete d.yandexUser;
+        delete d.nameAuto;
+        delete d.phoneAuto;
+      }
+      if (changed) saveDraft();
+      return changed;
+    }
+    const uid = String(g.userId);
+    if (d.yandexUser && String(d.yandexUser) !== uid) {
+      d.name = "";
+      d.phone = "";
+      delete d.nameAuto;
+      delete d.phoneAuto;
+      changed = true;
+    }
+    if (String(d.yandexUser || "") !== uid) {
+      d.yandexUser = uid;
+      changed = true;
+    }
+    const name = String(g.name || "").trim();
+    const phone = normalizePhone(g.phone);
+    if (name && (!String(d.name || "").trim() || d.nameAuto)) {
+      if (d.name !== name) { d.name = name; changed = true; }
+      if (!d.nameAuto) { d.nameAuto = true; changed = true; }
+    }
+    if (phone && (!String(d.phone || "").trim() || d.phoneAuto)) {
+      if (d.phone !== phone) { d.phone = phone; changed = true; }
+      if (!d.phoneAuto) { d.phoneAuto = true; changed = true; }
+    }
+    if (changed) saveDraft();
+    return changed;
+  }
+
+  function authGateHtml() {
+    return (
+      '<section class="dlv-sec dlv-sec--auth" data-dlv-auth-gate>' +
+      '<div class="dlv-auth">' +
+      '<div class="dlv-auth__mark" aria-hidden="true">Я</div>' +
+      '<div class="dlv-auth__text">' +
+      '<p class="dlv-auth__title">' + esc(t("authRequiredTitle")) + "</p>" +
+      '<p class="dlv-auth__sub">' + esc(t("authRequiredText")) + "</p>" +
+      "</div>" +
+      '<button type="button" class="dlv-auth__btn" data-dlv-yandex-login><span class="dlv-ya__mark" aria-hidden="true">Я</span><span>' + esc(t("authRequiredBtn")) + "</span></button>" +
+      "</div>" +
+      "</section>"
+    );
+  }
+
   /* ---------- Checkout Drawer ---------- */
   function renderDrawer() {
     const ov = document.getElementById("dlv-checkout-overlay");
@@ -963,6 +1075,8 @@
       ov.hidden = true;
       return;
     }
+    syncGuestDraft();
+    const authorized = isYandexAuthorized();
     const stats = cartStats();
     const isCourier = dlv.draft.deliveryType === "courier";
     const isCard = dlv.draft.paymentMethod !== "yandex_card_sbp";
@@ -1018,11 +1132,14 @@
 
     const guestOk =
       DELIVERY_ORDERING_PAUSED ||
-      (String(dlv.draft.name || "").trim().length >= 1 && String(dlv.draft.phone || "").replace(/\D/g, "").length >= 10);
+      (authorized && String(dlv.draft.name || "").trim().length >= 1 && String(dlv.draft.phone || "").replace(/\D/g, "").length >= 10);
     const canSubmit = stats.count > 0 && (!isCourier || addrValid) && guestOk;
     const guestFieldsHtml = DELIVERY_ORDERING_PAUSED
       ? ""
+      : !authorized
+      ? ""
       : '<section class="dlv-sec dlv-sec--guest">' +
+        '<div class="dlv-sec__head"><h3 class="dlv-sec__title">' + esc(t("guestNameLabel")) + " · " + esc(t("guestPhoneLabel")) + '</h3><span class="dlv-sec__hint dlv-guest__src"><span class="dlv-ya__mark" aria-hidden="true">Я</span>' + esc(t("authFromYandex")) + "</span></div>" +
         '<div class="dlv-guest">' +
         '<div class="dlv-field">' +
         '<label class="dlv-label" for="dlv-name-input">' + esc(t("guestNameLabel")) + "</label>" +
@@ -1048,6 +1165,7 @@
       "</div>" +
       '<div class="dlv-drawer__body">' +
       unavailableHtml("dlv-unavailable--drawer", "none") +
+      (!DELIVERY_ORDERING_PAUSED && !authorized && stats.count > 0 ? authGateHtml() : "") +
       '<section class="dlv-sec">' +
       '<div class="dlv-sec__head">' +
       '<h3 class="dlv-sec__title">' + esc(t("orderItems")) + "</h3>" +
@@ -1115,6 +1233,8 @@
           "</div>" +
           (DELIVERY_ORDERING_PAUSED
             ? '<a class="dlv-pay-btn" data-dlv-paused="1" href="https://dubrest.ru/#delivery">' + esc(t("serviceUnavailable")) + "</a>"
+            : !authorized
+            ? '<button type="button" class="dlv-pay-btn dlv-pay-btn--auth" data-dlv-yandex-login><span class="dlv-ya__mark" aria-hidden="true">Я</span><span>' + esc(t("authRequiredBtn")) + "</span></button>"
             : '<button type="button" class="dlv-pay-btn" data-dlv-submit' + (canSubmit ? "" : " disabled") + ">" +
               esc(t("payBtn")) + " " + esc(formatRub(stats.total)) +
               "</button>") +
@@ -1510,6 +1630,14 @@
 
   async function submitLiveOrder() {
     if (live.submitting) return;
+    if (!isYandexAuthorized()) {
+      // Never send POST /api/checkout without a Yandex ID session.
+      syncGuestDraft();
+      renderDrawer();
+      startYandexLoginFromCheckout();
+      return;
+    }
+    syncGuestDraft();
     const stats = cartStats();
     if (stats.count === 0) return;
     const isCourier = dlv.draft.deliveryType === "courier";
@@ -1561,6 +1689,7 @@
       }
       const token = r.body.trackingToken || r.body.guestToken;
       live.order = { orderId: r.body.orderId, token };
+      rememberGuestOrder(r.body, token, payload);
       live.data = null;
       live.hidden = false;
       saveLiveOrder();
@@ -1582,6 +1711,46 @@
       const b = document.querySelector("[data-dlv-submit]");
       if (b && !DELIVERY_ORDERING_PAUSED) b.disabled = false;
     }
+  }
+
+  function rememberGuestOrder(body, token, payload) {
+    const g = yandexGuest();
+    if (!g || !body || !body.orderId || !token) return;
+    let list = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_GUEST_ORDERS) || "[]");
+      if (Array.isArray(raw)) list = raw;
+    } catch {}
+    const order = body.order || {};
+    const rec = {
+      orderId: String(body.orderId),
+      token: String(token),
+      yandexId: String(g.userId),
+      email: String(g.email || ""),
+      number: String(body.orderId),
+      items: (body.items || order.items || payload.items || []).map((it) => ({
+        id: it.id, name: it.name, photo: it.photo || "", qty: it.qty, price: it.price, lineTotal: it.lineTotal,
+      })),
+      total: Number(body.total != null ? body.total : payload.total) || 0,
+      subtotal: Number(body.subtotal != null ? body.subtotal : payload.subtotal) || 0,
+      fee: Number(body.fee != null ? body.fee : payload.fee) || 0,
+      createdAt: body.createdAt || new Date().toISOString(),
+      status: body.status || "new",
+      paymentStatus: (order.payment && order.payment.status) || "pending",
+      deliveryType: payload.deliveryType === "pickup" ? "pickup" : "courier",
+      address: payload.deliveryType === "pickup" ? "" : String(payload.address || ""),
+      etaMin: body.etaMin,
+      etaMax: body.etaMax,
+      live: true,
+    };
+    list = list.filter((x) => x && x.orderId !== rec.orderId);
+    list.unshift(rec);
+    try {
+      localStorage.setItem(STORAGE_GUEST_ORDERS, JSON.stringify(list.slice(0, 60)));
+    } catch {}
+    try {
+      window.dispatchEvent(new CustomEvent("dub-guest-orders-changed", { detail: { orderId: rec.orderId } }));
+    } catch {}
   }
 
   function startLiveLink() {
@@ -1788,6 +1957,14 @@
         return;
       }
 
+      const yaLogin = e.target.closest("[data-dlv-yandex-login]");
+      if (yaLogin) {
+        e.preventDefault();
+        e.stopPropagation();
+        startYandexLoginFromCheckout();
+        return;
+      }
+
       const mapBtn = e.target.closest("[data-dlv-toggle-map]");
       if (mapBtn) {
         e.preventDefault();
@@ -1812,6 +1989,9 @@
     dlv.draft[field] = e.target.value;
     saveDraft();
     if (field === "name" || field === "phone") {
+      if (field === "name") dlv.draft.nameAuto = false;
+      if (field === "phone") dlv.draft.phoneAuto = false;
+      saveDraft();
       const submitEl = document.querySelector("[data-dlv-submit]");
       if (submitEl) {
         const isCourierNow = dlv.draft.deliveryType === "courier";
@@ -1860,6 +2040,28 @@
     });
     obs.observe(app, { childList: true, subtree: false });
   }
+
+  /* ---------- React to Yandex ID sign-in / sign-out ---------- */
+  function onAccountChanged(e) {
+    syncGuestDraft();
+    const back = Boolean(e && e.detail && e.detail.returnToCheckout);
+    if (back && isYandexAuthorized()) {
+      const a = window.DUBROVSKY_ACCOUNT;
+      if (a && typeof a.close === "function") a.close();
+      dlv.mode = "delivery";
+      saveMode();
+      dlv.statusOpen = false;
+      dlv.drawerOpen = true;
+    }
+    syncAll();
+  }
+  window.addEventListener("dub-account-changed", onAccountChanged);
+  window.addEventListener("storage", (e) => {
+    if (e.key === "dub-guest-session" || e.key === null) {
+      syncGuestDraft();
+      if (dlv.drawerOpen) renderDrawer();
+    }
+  });
 
   /* ---------- Public Controller ---------- */
   window.DUBROVSKY_DELIVERY = {

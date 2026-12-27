@@ -1267,3 +1267,33 @@
     gap: 6px;
   }
 }
+
+/* Live order status inside the guest account */
+.acc-live-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 0 4px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(198, 164, 67, 0.35);
+  background: rgba(198, 164, 67, 0.07);
+  color: #f1e9da;
+  font-size: 14px;
+}
+.acc-live-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #c6a443;
+  box-shadow: 0 0 10px rgba(198, 164, 67, 0.8);
+}
+.acc-live-status__text { font-family: Munterra, sans-serif; }
+.acc-live-status__pay { margin-left: auto; opacity: 0.75; font-size: 13px; }
+.acc-live-status.is--canceled { border-color: rgba(252, 63, 29, 0.45); }
+.acc-live-status.is--canceled .acc-live-status__dot { background: #fc3f1d; box-shadow: none; }
+.acc-pill--live {
+  border-color: rgba(198, 164, 67, 0.7);
+  color: #c6a443;
+}
