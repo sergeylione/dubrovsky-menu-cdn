@@ -212,11 +212,11 @@ const KITCHEN_GROUPS = {
 };
 
 const HOME_BLOCKS = [
-  { id: "snacks", href: `${BASE}/kitchen?cat=${encodeURIComponent("закуски")}`, color: "#8A8478", title: { ru: "Закуски", en: "Starters", ch: "前菜" }, photo: "assets/home/snacks.webp" },
-  { id: "hot", href: `${BASE}/kitchen?cat=${encodeURIComponent("горячее")}`, color: "#233728", title: { ru: "Горячее", en: "Hot", ch: "热菜" }, photo: "assets/home/hot.webp" },
-  { id: "drinks", href: `${BASE}/bar`, color: "#8A6A32", title: { ru: "Напитки", en: "Drinks", ch: "饮品" }, photo: "assets/home/drinks.webp" },
-  { id: "desserts", href: `${BASE}/kitchen?cat=${encodeURIComponent("десерты")}`, color: "#966F51", title: { ru: "Десерты", en: "Desserts", ch: "甜点" }, photo: "assets/home/desserts.webp" },
-  { id: "wine", href: `${BASE}/wine`, color: "#6E2A32", title: { ru: "Вино", en: "Wine", ch: "葡萄酒" }, photo: "assets/home/wine.webp" },
+  { id: "snacks", href: `#/kitchen?cat=${encodeURIComponent("закуски")}`, color: "#8A8478", title: { ru: "Закуски", en: "Starters", ch: "前菜" }, photo: "assets/home/snacks.webp" },
+  { id: "hot", href: `#/kitchen?cat=${encodeURIComponent("горячее")}`, color: "#233728", title: { ru: "Горячее", en: "Hot", ch: "热菜" }, photo: "assets/home/hot.webp" },
+  { id: "drinks", href: `#/bar`, color: "#8A6A32", title: { ru: "Напитки", en: "Drinks", ch: "饮品" }, photo: "assets/home/drinks.webp" },
+  { id: "desserts", href: `#/kitchen?cat=${encodeURIComponent("десерты")}`, color: "#966F51", title: { ru: "Десерты", en: "Desserts", ch: "甜点" }, photo: "assets/home/desserts.webp" },
+  { id: "wine", href: `#/wine`, color: "#6E2A32", title: { ru: "Вино", en: "Wine", ch: "葡萄酒" }, photo: "assets/home/wine.webp" },
 ];
 
 const CAT_ALIASES = {
@@ -995,6 +995,7 @@ function renderHome() {
     <div class="main">
       <div class="main__hero">
         <div class="hero__logo"><a href="https://dubrest.ru/" class="hero__logo-link" aria-label="Дубровский">${heroLogo()}</a></div>
+        ${langSwitchHtml("dub-lang--home dub-lang--desktop-home")}
       </div>
       <div class="sections-container">${cols}</div>
       ${phoneHomeHtml()}
@@ -1041,19 +1042,21 @@ function langSwitchHtml(extraClass) {
     + "</div>";
 }
 
-function mobileBrandHeaderHtml() {
+function mobileBrandHeaderHtml(opts) {
   // Compact phone header: official calligraphic "Дубровский" wordmark (mask of sig PNG, no portrait), centred,
   // with the working RU / EN / CH switch on the right. Logo target = desktop sidebar logo (href="/" -> main site).
-  return '<div class="dub-mobile-brand">'
+  // On dish cards the switch moves to the "← back to catalog" row, so the logo stays alone in the centre.
+  const noLang = Boolean(opts && opts.noLang);
+  return '<div class="dub-mobile-brand' + (noLang ? " dub-mobile-brand--nolang" : "") + '">'
     + '<a href="/" class="dub-mobile-brand__logo" aria-label="' + ui("brand") + '"><span class="dub-mobile-brand__sig" aria-hidden="true"></span></a>'
-    + langSwitchHtml("dub-lang--header")
+    + (noLang ? "" : langSwitchHtml("dub-lang--header"))
     + "</div>";
 }
 
 function phoneOrderHtml() {
-  return phoneMenu()
-    ? `<a href="#" class="dub-phone-order" id="cart-link-bar">${ui("order")} <span class="cart__item-num">${cartQty()}</span></a>`
-    : "";
+  // Старая текстовая ссылка «заказ» убрана: на карточке блюда на её месте (справа в строке
+  // «← вернуться в каталог») стоит переключатель RU / EN / CH, а корзина открывается кнопкой «Корзина».
+  return phoneMenu() ? langSwitchHtml("dub-lang--header dub-lang--dish") : "";
 }
 
 function sectionBarHtml(active) {
@@ -1064,7 +1067,7 @@ function sectionBarHtml(active) {
     })
     .join('<span class="dub-section-bar__dot">·</span>');
   return phoneMenu()
-    ? `<nav class="dub-section-bar" aria-label="Разделы">${links}<a href="${BASE}/search" class="dub-section-bar__search" id="search-link-bar">${ui("search")}</a><a href="#" class="dub-section-bar__order" id="cart-link-bar">${ui("order")} <span class="cart__item-num">${cartQty()}</span></a></nav>`
+    ? `<nav class="dub-section-bar" aria-label="Разделы">${links}<a href="${BASE}/search" class="dub-section-bar__search" id="search-link-bar">${ui("search")}</a></nav>`
     : "";
 }
 
@@ -1652,7 +1655,7 @@ function renderDish(id) {
     document.body.className = "";
     $("#app").innerHTML = `
     <div class="${pageClass}">
-      ${mobileBrandHeaderHtml()}
+      ${mobileBrandHeaderHtml({ noLang: true })}
       ${phoneOrderHtml()}
       ${navbar(section, false, dish.category)}
       ${sidebar(section.id)}

@@ -2527,3 +2527,21 @@ body:has(#app) .dub-order.dub-order--drawer,
     top: calc(42vh + 28px) !important;
   }
 }
+
+/* ===== ca44: карточка блюда на телефоне — панель «в зале / доставка · корзина · кабинет»
+   получает адаптивный градиент цвета фона текущей страницы/категории, растворяющийся вниз.
+   Фото блюда остаётся на своём месте; при прокрутке оно уходит под панель, но кнопки читаются. ===== */
+@media screen and (max-width: 767px) {
+  .body--is-kitchen-page > .dlv-mobile-bar,
+  .body--is-bar-page > .dlv-mobile-bar,
+  .body--is-wine-page > .dlv-mobile-bar {
+    background: linear-gradient(
+      to bottom,
+      var(--dub-dish-bg, #131312) 0%,
+      var(--dub-dish-bg, #131312) 68%,
+      color-mix(in srgb, var(--dub-dish-bg, #131312) 0%, transparent) 100%
+    ) !important;
+    border-bottom-color: transparent !important;
+    padding-bottom: 22px !important;
+  }
+}

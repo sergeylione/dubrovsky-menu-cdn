@@ -71,7 +71,30 @@
      Paused (safe default) until GET /api/public/delivery-status answers enabled: true. */
   // Not paused until the server explicitly says delivery is off (no "unavailable" flash while loading).
   let DELIVERY_ORDERING_PAUSED = false;
-  const API_BASE = ""; // same origin: https://dubrest.ru and https://www.dubrest.ru
+  // Same origin (https://dubrest.ru) first. If some DNS resolvers still send dubrest.ru to the old
+  // Tilda IP, /api/... answers with Tilda's HTML 404 — then switch to https://admin.dubrest.ru,
+  // which always points to our VPS and allows CORS from dubrest.ru / www.dubrest.ru.
+  const API_FALLBACK = "https://admin.dubrest.ru";
+  const apiRoute = (window.DUB_API_ROUTE = window.DUB_API_ROUTE || { base: "" });
+  function apiLooksLikeHtml404(res) {
+    if (res.status !== 404 && res.status !== 403 && res.status !== 502 && res.status !== 503 && res.status !== 504) return false;
+    const ct = String(res.headers.get("content-type") || "").toLowerCase();
+    return ct.indexOf("application/json") === -1;
+  }
+  async function apiFetch(path, opts) {
+    const base = Object.assign({ cache: "no-store" }, opts || {});
+    if (!apiRoute.base) {
+      let res = null;
+      try {
+        res = await fetch(path, Object.assign({}, base, { credentials: "same-origin" }));
+      } catch (e) {
+        res = null; // network error on same origin
+      }
+      if (res && !apiLooksLikeHtml404(res)) return res;
+      apiRoute.base = API_FALLBACK;
+    }
+    return await fetch(apiRoute.base + path, Object.assign({}, base, { credentials: "omit" }));
+  }
   const LIVE_STATUS_POLL_MS = 5000;
   const DELIVERY_FLAG_POLL_MS = 30000;
   const STORAGE_LIVE_ORDER = "dub-delivery-live-order";
@@ -127,6 +150,8 @@
       goToMenu: "перейти к меню",
       extra: "Дополнительно",
       cutlery: "приборы",
+      cutleryPrice: "приборы · 50 ₽ / компл.",
+      cutleryLine: "приборы",
       commentLabel: "комментарий кухне",
       commentPlaceholder: "Без лука, соус отдельно",
       deliveryTitle: "Доставка",
@@ -135,7 +160,7 @@
       pickup: "самовывоз",
       pickupAddrShort: "ул. Северная, 85",
       addressLabel: "адрес доставки · благовещенск",
-      addressPlaceholder: "ул. Ленина, 139, кв. 24",
+      addressPlaceholder: "улица, дом, квартира",
       expressCourier: "Экспресс-курьер",
       pickupReady: "Рестобар «Дубровский», ул. Северная, 85 · ~25 мин",
       free: "0 ₽",
@@ -232,6 +257,8 @@
       goToMenu: "browse menu",
       extra: "Extras",
       cutlery: "cutlery",
+      cutleryPrice: "cutlery · 50 ₽ / set",
+      cutleryLine: "cutlery",
       commentLabel: "kitchen note",
       commentPlaceholder: "No onions, sauce on the side",
       deliveryTitle: "Delivery",
@@ -240,7 +267,7 @@
       pickup: "pickup",
       pickupAddrShort: "Severnaya St, 85",
       addressLabel: "delivery address · blagoveshchensk",
-      addressPlaceholder: "Lenina St, 139, apt. 24",
+      addressPlaceholder: "street, building, apartment",
       expressCourier: "Express courier",
       pickupReady: "Restobar Dubrovsky, Severnaya St, 85 · ~25 min",
       free: "0 ₽",
@@ -337,6 +364,8 @@
       goToMenu: "返回菜单",
       extra: "附加选项",
       cutlery: "餐具",
+      cutleryPrice: "餐具 · 50 ₽ / 套",
+      cutleryLine: "餐具",
       commentLabel: "厨房备注",
       commentPlaceholder: "不要洋葱，酱汁分装",
       deliveryTitle: "配送方式",
@@ -345,7 +374,7 @@
       pickup: "到店自取",
       pickupAddrShort: "Severnaya 85",
       addressLabel: "配送地址 · 布拉戈维申斯克",
-      addressPlaceholder: "Lenina St, 139, 24",
+      addressPlaceholder: "街道、门牌号、公寓",
       expressCourier: "极速骑手",
       pickupReady: "Dubrovsky 餐厅, Severnaya St, 85 · 约 25 分钟",
       free: "0 ₽",
@@ -600,17 +629,43 @@
     } catch {}
   }
 
+  /* Демо-адрес, который раньше подставлялся по умолчанию, — никогда не считаем его адресом гостя. */
+  function isDemoAddress(addr) {
+    const a = String(addr || "").toLowerCase().replace(/ё/g, "е");
+    return /(ленина|lenina)\s*,?\s*(st\.?)?\s*,?\s*139/.test(a) || /列宁[^0-9]{0,6}139/.test(a);
+  }
+
+  /* Одноразово (27.12.2026): убрать демо-адрес из черновика и платные приборы начинать с 0. */
+  function cleanStoredDraftOnce() {
+    try {
+      if (localStorage.getItem("dubrovsky_draft_clean_20261227") === "1") return;
+      const raw = JSON.parse(localStorage.getItem(STORAGE_DRAFT) || "null");
+      if (raw && typeof raw === "object") {
+        if (isDemoAddress(raw.address)) raw.address = "";
+        raw.cutlery = 0;
+        localStorage.setItem(STORAGE_DRAFT, JSON.stringify(raw));
+      }
+      localStorage.setItem("dubrovsky_draft_clean_20261227", "1");
+    } catch (e) {}
+  }
+
   function loadDraft() {
+    cleanStoredDraftOnce();
     const def = {
-      cutlery: 2,
+      cutlery: 0, // по умолчанию 0 комплектов — гость сам выбирает количество (50 ₽ / комплект)
       comment: "",
       deliveryType: "courier", // "courier" | "pickup"
-      address: "ул. Ленина, 139, кв. 24",
+      address: "",
       paymentMethod: "yandex_pay", // "yandex_pay" | "yandex_card_sbp"
     };
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_DRAFT) || "null");
-      if (raw && typeof raw === "object") return Object.assign(def, raw, { phone: raw.phone || "+7 " });
+      if (raw && typeof raw === "object") {
+        const d = Object.assign(def, raw, { phone: raw.phone || "+7 " });
+        if (isDemoAddress(d.address)) d.address = "";
+        d.cutlery = Math.max(0, Math.min(30, Math.floor(Number(d.cutlery) || 0)));
+        return d;
+      }
     } catch {}
     def.phone = "+7 ";
     return def;
@@ -749,6 +804,13 @@
     return t("feeHintPaid") + " · " + t("feeHintLeft").replace("{n}", String(left));
   }
 
+  const CUTLERY_PRICE = 50; // 1 комплект приборов = 50 ₽
+  const CUTLERY_MAX = 30;
+
+  function cutleryCount() {
+    return Math.max(0, Math.min(CUTLERY_MAX, Math.floor(Number(dlv.draft && dlv.draft.cutlery) || 0)));
+  }
+
   function cartStats() {
     const items = cartEntries();
     let count = 0;
@@ -757,8 +819,11 @@
       count += it.qty;
       subtotal += it.lineTotal;
     }
+    // Порог бесплатной доставки 1 500 ₽ — только по сумме блюд.
     const fee = deliveryFeeFor(subtotal, dlv.draft.deliveryType, count);
-    return { items, count, subtotal, fee, total: subtotal + fee };
+    const cutlery = cutleryCount();
+    const cutleryFee = cutlery * CUTLERY_PRICE;
+    return { items, count, subtotal, fee, cutlery, cutleryFee, total: subtotal + cutleryFee + fee };
   }
 
   /* ---------- Data Loader ---------- */
@@ -942,6 +1007,19 @@
         mobAnchor.parentNode.insertBefore(mobBar, mobAnchor.nextSibling);
       }
       mobBar.innerHTML = modeSwitchMarkup() + cartBtnMarkup() + accountBtnMarkup();
+    }
+
+    // 2b. Dish card on phones: gradient of the mode bar takes the real background colour of this dish page.
+    const dishBar = document.querySelector(".body--is-kitchen-page > .dlv-mobile-bar, .body--is-bar-page > .dlv-mobile-bar, .body--is-wine-page > .dlv-mobile-bar");
+    if (dishBar) {
+      const page = dishBar.parentNode;
+      let bg = "";
+      for (const el of [page, document.body, document.documentElement]) {
+        if (!el) continue;
+        const c = getComputedStyle(el).backgroundColor;
+        if (c && c !== "transparent" && !/^rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)$/.test(c)) { bg = c; break; }
+      }
+      if (bg) dishBar.style.setProperty("--dub-dish-bg", bg);
     }
 
     // 3. Mobile floating bottom cart bar
@@ -1377,10 +1455,10 @@
           '<div class="dlv-sec__head"><h3 class="dlv-sec__title">' + esc(t("extra")) + "</h3></div>" +
           '<div class="dlv-extra">' +
           '<div class="dlv-extra__cutlery">' +
-          '<span class="dlv-label">' + esc(t("cutlery")) + "</span>" +
+          '<span class="dlv-label">' + esc(t("cutleryPrice")) + "</span>" +
           '<div class="dlv-stepper dlv-stepper--sm">' +
           '<button type="button" class="dlv-stepper__btn" data-dlv-cutlery="-1" aria-label="−">−</button>' +
-          '<span class="dlv-stepper__num">' + dlv.draft.cutlery + "</span>" +
+          '<span class="dlv-stepper__num">' + cutleryCount() + "</span>" +
           '<button type="button" class="dlv-stepper__btn" data-dlv-cutlery="1" aria-label="+">+</button>' +
           "</div>" +
           "</div>" +
@@ -1426,6 +1504,7 @@
           "</div>" +
           '<div class="dlv-sum">' +
           '<div class="dlv-sum__line"><span>' + esc(t("dishesLine")) + " · " + stats.count + "</span><span>" + esc(formatRub(stats.subtotal)) + "</span></div>" +
+          (stats.cutlery > 0 ? '<div class="dlv-sum__line dlv-sum__line--cutlery"><span>' + esc(t("cutleryLine")) + " · " + stats.cutlery + "</span><span>" + esc(formatRub(stats.cutleryFee)) + "</span></div>" : "") +
           '<div class="dlv-sum__line"><span>' + esc(isCourier ? t("deliveryLineCourier") : t("deliveryLinePickup")) + "</span><span>" + esc(formatRub(stats.fee)) + "</span></div>" +
           (deliveryFeeHint(stats, isCourier) ? '<p class="dlv-fee-hint">' + esc(deliveryFeeHint(stats, isCourier)) + '</p>' : '') +
           '<div class="dlv-sum__line dlv-sum__line--total"><span>' + esc(t("total")) + "</span><span>" + esc(formatRub(stats.total)) + "</span></div>" +
@@ -1694,7 +1773,7 @@
   }
 
   async function apiJson(path, opts) {
-    const res = await fetch(API_BASE + path, Object.assign({ cache: "no-store", credentials: "same-origin" }, opts || {}));
+    const res = await apiFetch(path, opts);
     let body = null;
     try { body = await res.json(); } catch { body = null; }
     return { ok: res.ok, status: res.status, body };
@@ -2234,7 +2313,7 @@
       if (cutBtn) {
         e.preventDefault();
         const delta = Number(cutBtn.dataset.dlvCutlery) || 0;
-        dlv.draft.cutlery = Math.max(0, Math.min(20, (Number(dlv.draft.cutlery) || 0) + delta));
+        dlv.draft.cutlery = Math.max(0, Math.min(CUTLERY_MAX, cutleryCount() + delta));
         saveDraft();
         renderDrawer();
         return;
@@ -2363,6 +2442,13 @@
       }
     }
     if (field === "address") {
+      const wrap = e.target.closest(".dlv-input-wrap");
+      const addrOkNow = String(e.target.value || "").trim().length >= 4;
+      if (wrap) {
+        const okEl = wrap.querySelector(".dlv-input__ok");
+        if (addrOkNow && !okEl) wrap.insertAdjacentHTML("beforeend", '<span class="dlv-input__ok" aria-hidden="true">✓</span>');
+        if (!addrOkNow && okEl) okEl.remove();
+      }
       clearTimeout(addrTimer);
       addrTimer = setTimeout(() => {
         refreshEstimate().then(() => {

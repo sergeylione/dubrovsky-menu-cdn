@@ -171,7 +171,7 @@
       addrLabel: "название",
       addrLabelPh: "Дом, Работа…",
       addrStreet: "улица, дом",
-      addrStreetPh: "ул. Ленина, 139",
+      addrStreetPh: "улица, дом",
       addrFlat: "квартира / офис",
       addrFlatPh: "кв. 24",
       addrNote: "комментарий курьеру",
@@ -302,7 +302,7 @@
       addrLabel: "label",
       addrLabelPh: "Home, Work…",
       addrStreet: "street, building",
-      addrStreetPh: "Lenina St, 139",
+      addrStreetPh: "street, building",
       addrFlat: "apartment / office",
       addrFlatPh: "apt. 24",
       addrNote: "courier note",
@@ -433,7 +433,7 @@
       addrLabel: "名称",
       addrLabelPh: "家、公司…",
       addrStreet: "街道、门牌号",
-      addrStreetPh: "Lenina St, 139",
+      addrStreetPh: "street, building",
       addrFlat: "公寓 / 办公室",
       addrFlatPh: "24",
       addrNote: "给骑手的备注",
@@ -654,6 +654,36 @@
     if (!dish) return 0;
     return Array.isArray(dish.price) ? Number(dish.price[0]) || 0 : Number(dish.price) || 0;
   }
+
+  /* Одноразово (27.12.2026): удалить демо-адреса «ул. Ленина, 139…», если они попали в сохранённые адреса. */
+  (function removeDemoAddressesOnce() {
+    const FLAG = "dubrovsky_demo_addr_clean_20261227";
+    const isDemo = (a) => {
+      const txt = (a && typeof a === "object" ? [a.street, a.flat, a.address].filter(Boolean).join(", ") : String(a || "")).toLowerCase();
+      return /(ленина|lenina)\s*,?\s*(st\.?)?\s*,?\s*139/.test(txt);
+    };
+    try {
+      if (localStorage.getItem(FLAG) === "1") return;
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.indexOf("dub-guest-user:") === 0 || k === "dub-guest-account")) keys.push(k);
+      }
+      for (const k of keys) {
+        try {
+          const data = JSON.parse(localStorage.getItem(k) || "null");
+          if (!data || typeof data !== "object" || !Array.isArray(data.addresses)) continue;
+          const kept = data.addresses.filter((a) => !isDemo(a));
+          if (kept.length !== data.addresses.length) {
+            if (kept.length && !kept.some((a) => a && a.isDefault)) kept[0].isDefault = true;
+            data.addresses = kept;
+            localStorage.setItem(k, JSON.stringify(data));
+          }
+        } catch (e) {}
+      }
+      localStorage.setItem(FLAG, "1");
+    } catch (e) {}
+  })();
 
   /* ---------- Account state (per Yandex user) ---------- */
   function defaultUserData() {
@@ -1013,6 +1043,28 @@
     return key ? t(key) : String(o.paymentStatus || "");
   }
 
+  /* API host: same origin first; if dubrest.ru still resolves to the old Tilda (HTML 404 / network error),
+     fall back to https://admin.dubrest.ru (always our VPS, CORS allowed). Shared with delivery.js via window.DUB_API_ROUTE. */
+  const ACC_API_FALLBACK = "https://admin.dubrest.ru";
+  const accApiRoute = (window.DUB_API_ROUTE = window.DUB_API_ROUTE || { base: "" });
+  async function accApiFetch(path) {
+    if (!accApiRoute.base) {
+      let res = null;
+      try {
+        res = await fetch(path, { cache: "no-store", credentials: "same-origin" });
+      } catch (e) {
+        res = null;
+      }
+      if (res) {
+        const ct = String(res.headers.get("content-type") || "").toLowerCase();
+        const htmlErr = [404, 403, 502, 503, 504].indexOf(res.status) !== -1 && ct.indexOf("application/json") === -1;
+        if (!htmlErr) return res;
+      }
+      accApiRoute.base = ACC_API_FALLBACK;
+    }
+    return await fetch(accApiRoute.base + path, { cache: "no-store", credentials: "omit" });
+  }
+
   /* ---------- Live status sync: GET /api/public/orders/:id?t=… ---------- */
   let liveSyncBusy = false;
   async function syncLiveStatuses() {
@@ -1024,7 +1076,7 @@
     try {
       for (const o of targets.slice(0, 20)) {
         try {
-          const res = await fetch("/api/public/orders/" + encodeURIComponent(o.orderId) + "?t=" + encodeURIComponent(o.token), { cache: "no-store", credentials: "same-origin" });
+          const res = await accApiFetch("/api/public/orders/" + encodeURIComponent(o.orderId) + "?t=" + encodeURIComponent(o.token));
           let gone404 = false;
           if (res.status === 404) {
             // Only the API's own JSON 404 means the order is gone; the proxy sometimes returns an HTML 404.
@@ -1647,7 +1699,8 @@
       ssDel(SS_CHECKOUT_RETURN);
       ssSet(SS_OPEN, "1");
     }
-    const redirect = location.origin + location.pathname;
+    // Без завершающего «/»: ссылки с главной ведут на /menu/, а в Яндекс ID зарегистрирован /menu.
+    const redirect = (location.origin + location.pathname).replace(/\/+$/, "") || location.origin;
     // After an explicit «Выйти» ask Yandex to show the account chooser instead of silently
     // signing the guest back into the previous account.
     const forceConfirm = ssGet(SS_FORCE_CONFIRM) === "1";

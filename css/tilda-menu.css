@@ -13166,3 +13166,131 @@ body:has(#app) .dub-search .dub-search__results a > span:first-child,
 .hero__logo-link:focus-visible {
   outline: none;
 }
+
+/* Мобильная/планшетная строка разделов: активный раздел (кухня / бар / вино) — фирменным золотым.
+   Правило .dub-qr-menu a { color: inherit } иначе перекрывает золотой цвет активного раздела. */
+body:has(#app) #app .dub-section-bar a.dub-section-bar__link.is--current,
+.dub-qr-menu .dub-section-bar a.dub-section-bar__link.is--current,
+.dub-section-bar a.dub-section-bar__link.is--current {
+  color: #c6a443 !important;
+}
+
+/* ===== ca44: карточка блюда на телефоне — «заказ» убран, RU / EN / CH на его месте ===== */
+@media screen and (max-width: 767px) {
+  .body--is-kitchen-page .item__to-category .to-main__icon,
+  .body--is-bar-page .item__to-category .to-main__icon,
+  .body--is-wine-page .item__to-category .to-main__icon {
+    margin-right: 0 !important;
+  }
+  .body--is-kitchen-page .item__to-category,
+  .body--is-bar-page .item__to-category,
+  .body--is-wine-page .item__to-category {
+    gap: 9px !important;
+    justify-content: flex-start !important;
+  }
+  .body--is-kitchen-page .dub-phone-order,
+  .body--is-bar-page .dub-phone-order,
+  .body--is-wine-page .dub-phone-order {
+    display: none !important;
+  }
+  .body--is-kitchen-page > .dub-lang--dish,
+  .body--is-bar-page > .dub-lang--dish,
+  .body--is-wine-page > .dub-lang--dish {
+    position: fixed !important;
+    top: var(--dub-brand-h, 45px) !important;
+    right: 16px !important;
+    left: auto !important;
+    height: 48px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+    z-index: 61 !important;
+    box-sizing: border-box !important;
+  }
+  .dub-lang--dish .dub-lang__btn {
+    padding: 0 4px;
+    min-width: 26px;
+  }
+  .dub-lang--dish .dub-lang__btn:last-child {
+    padding-right: 0;
+    min-width: 0;
+  }
+}
+@media screen and (min-width: 768px) {
+  .dub-lang--dish {
+    display: none !important;
+  }
+}
+
+/* ===== ca44: стартовый экран /menu — RU / EN / CH виден и работает на планшете и десктопе ===== */
+@media screen and (min-width: 768px) {
+  .dub-phone-home .dub-lang--home {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: 16px;
+    top: 14px;
+    height: 36px;
+    color: #131312;
+    z-index: 3;
+  }
+  .main__hero {
+    position: relative;
+  }
+  .main__hero .dub-lang--desktop-home {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: 18px;
+    top: 18px;
+    height: 36px;
+    color: #131312;
+    z-index: 5;
+  }
+  .dub-lang--home .dub-lang__btn,
+  .dub-lang--desktop-home .dub-lang__btn {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    background: transparent;
+    margin: 0;
+    padding: 0 5px;
+    min-width: 28px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Munterra, "Cstm xprmntl 01", sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    color: inherit;
+    opacity: 0.55;
+    cursor: pointer;
+    transition: color 0.2s ease, opacity 0.2s ease, text-shadow 0.2s ease;
+  }
+  .dub-lang--home .dub-lang__btn.is--active,
+  .dub-lang--desktop-home .dub-lang__btn.is--active,
+  .dub-lang--home .dub-lang__btn:hover,
+  .dub-lang--desktop-home .dub-lang__btn:hover,
+  .dub-lang--home .dub-lang__btn:focus-visible,
+  .dub-lang--desktop-home .dub-lang__btn:focus-visible {
+    opacity: 1;
+    color: #8a6f1f;
+    outline: none;
+  }
+  .dub-lang--home .dub-lang__sep,
+  .dub-lang--desktop-home .dub-lang__sep {
+    display: inline-flex;
+    align-items: center;
+    font-family: Munterra, sans-serif;
+    font-size: 12px;
+    line-height: 1;
+    opacity: 0.45;
+  }
+}
