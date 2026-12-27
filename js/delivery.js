@@ -778,9 +778,9 @@
   function unavailableHtml(extraClass) {
     if (!DELIVERY_ORDERING_PAUSED) return "";
     return '<div class="dlv-unavailable-row' + (extraClass ? " " + extraClass : "") + '">' +
-      '<div class="dlv-unavailable" role="status">' +
+      '<a class="dlv-unavailable" role="status" href="https://dubrest.ru/#delivery">' +
       '<span class="dlv-unavailable__dot" aria-hidden="true"></span>' +
-      "<span>" + esc(t("serviceUnavailable")) + "</span></div>" +
+      "<span>" + esc(t("serviceUnavailable")) + "</span></a>" +
       '<a class="dlv-unavailable__link" href="https://dubrest.ru/#delivery">' + esc(t("goToDelivery")) + "</a>" +
       "</div>";
   }
@@ -1042,10 +1042,11 @@
           '<div class="dlv-sum__line"><span>' + esc(isCourier ? t("deliveryLineCourier") : t("deliveryLinePickup")) + "</span><span>" + esc(formatRub(stats.fee)) + "</span></div>" +
           '<div class="dlv-sum__line dlv-sum__line--total"><span>' + esc(t("total")) + "</span><span>" + esc(formatRub(stats.total)) + "</span></div>" +
           "</div>" +
-          '<button type="button" class="dlv-pay-btn" data-dlv-submit' + (canSubmit && !DELIVERY_ORDERING_PAUSED ? "" : " disabled") +
-          (DELIVERY_ORDERING_PAUSED ? ' aria-disabled="true" data-dlv-paused="1"' : "") + ">" +
-          (DELIVERY_ORDERING_PAUSED ? esc(t("serviceUnavailable")) : esc(t("payBtn")) + " " + esc(formatRub(stats.total))) +
-          "</button>" +
+          (DELIVERY_ORDERING_PAUSED
+            ? '<a class="dlv-pay-btn" data-dlv-paused="1" href="https://dubrest.ru/#delivery">' + esc(t("serviceUnavailable")) + "</a>"
+            : '<button type="button" class="dlv-pay-btn" data-dlv-submit' + (canSubmit ? "" : " disabled") + ">" +
+              esc(t("payBtn")) + " " + esc(formatRub(stats.total)) +
+              "</button>") +
           "</div>"
         : "") +
       "</aside>";

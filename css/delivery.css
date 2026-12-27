@@ -1845,3 +1845,41 @@ body.is--dlv-delivery .card__counter-container .dub-plus {
     bottom: auto;
   }
 }
+
+/* The whole "service unavailable" plaque (and the paused checkout button) links to dubrest.ru/#delivery */
+a.dlv-unavailable {
+  color: #f5efe6 !important;
+  -webkit-text-fill-color: #f5efe6;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: box-shadow 0.24s ease, border-color 0.24s ease, color 0.24s ease, text-shadow 0.24s ease;
+}
+a.dlv-pay-btn[data-dlv-paused] {
+  text-decoration: none !important;
+  -webkit-text-fill-color: rgba(241, 233, 218, 0.85);
+  color: rgba(241, 233, 218, 0.85) !important;
+  cursor: pointer;
+  transition: box-shadow 0.24s ease, border-color 0.24s ease, color 0.24s ease, text-shadow 0.24s ease;
+}
+@media (hover: hover) {
+  a.dlv-unavailable:hover {
+    border-color: #C6A443;
+    color: #C6A443 !important;
+    -webkit-text-fill-color: #C6A443;
+    text-shadow: 0 0 14px rgba(198, 164, 67, 0.58);
+    box-shadow: 0 0 20px rgba(198, 164, 67, 0.45);
+  }
+  a.dlv-pay-btn[data-dlv-paused]:hover {
+    border-color: #C6A443;
+    color: #C6A443 !important;
+    -webkit-text-fill-color: #C6A443;
+    text-shadow: 0 0 14px rgba(198, 164, 67, 0.58);
+    box-shadow: 0 0 20px rgba(198, 164, 67, 0.45);
+  }
+}
+a.dlv-unavailable:focus-visible,
+a.dlv-pay-btn[data-dlv-paused]:focus-visible {
+  outline: none;
+  border-color: #C6A443;
+  box-shadow: 0 0 20px rgba(198, 164, 67, 0.45);
+}
