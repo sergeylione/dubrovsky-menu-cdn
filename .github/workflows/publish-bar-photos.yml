@@ -4,6 +4,8 @@ on:
     branches: [ca28-bar-photos]
     paths:
       - "bar-photo-chunks/**"
+      - ".github/workflows/publish-bar-photos.yml"
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -13,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ca28-bar-photos
+          fetch-depth: 0
       - name: Decode and apply only the approved files
         run: |
           set -euo pipefail
