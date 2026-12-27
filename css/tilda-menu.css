@@ -13037,3 +13037,56 @@ body:has(.dub-qr-menu) {
     overflow: hidden;
   }
 }
+
+
+/* ===== Search results: dish names readable on the dark search overlay =====
+   The kit reset `body:has(#app) .dub-search a { color: inherit }` is more specific than
+   `.dub-search__results a { color: #F1E9DA }`, so the names inherited the dark body colour
+   (#131312) and were invisible until hover. Force a light colour, gold glow on hover. */
+body:has(#app) .dub-search .dub-search__results a,
+body:has(.dub-qr-menu) .dub-search .dub-search__results a,
+.dub-qr-menu .dub-search .dub-search__results a,
+.dub-search .dub-search__results a,
+body:has(#app) .dub-search .dub-search__results a > span:first-child,
+.dub-qr-menu .dub-search .dub-search__results a > span:first-child {
+  color: #f5efe6 !important;
+  -webkit-text-fill-color: #f5efe6;
+}
+body:has(#app) .dub-search .dub-search__results a > span:last-child,
+body:has(.dub-qr-menu) .dub-search .dub-search__results a > span:last-child,
+.dub-qr-menu .dub-search .dub-search__results a > span:last-child,
+.dub-search .dub-search__results a > span:last-child {
+  color: #C6A443 !important;
+  -webkit-text-fill-color: #C6A443;
+}
+body:has(#app) .dub-search .dub-search__results a,
+body:has(#app) .dub-search .dub-search__results a > span:first-child,
+.dub-qr-menu .dub-search .dub-search__results a,
+.dub-qr-menu .dub-search .dub-search__results a > span:first-child {
+  transition: color 0.24s ease, text-shadow 0.24s ease;
+}
+@media (hover: hover) {
+  body:has(#app) .dub-search .dub-search__results a:hover,
+  body:has(#app) .dub-search .dub-search__results a:hover > span:first-child,
+  body:has(.dub-qr-menu) .dub-search .dub-search__results a:hover,
+  body:has(.dub-qr-menu) .dub-search .dub-search__results a:hover > span:first-child,
+  .dub-qr-menu .dub-search .dub-search__results a:hover,
+  .dub-qr-menu .dub-search .dub-search__results a:hover > span:first-child,
+  .dub-search .dub-search__results a:hover,
+  .dub-search .dub-search__results a:hover > span:first-child {
+    color: #C6A443 !important;
+    -webkit-text-fill-color: #C6A443;
+    text-shadow: 0 0 14px rgba(198, 164, 67, 0.58);
+  }
+  body:has(#app) .dub-search .dub-search__results a:hover > span:last-child,
+  .dub-qr-menu .dub-search .dub-search__results a:hover > span:last-child {
+    text-shadow: 0 0 14px rgba(198, 164, 67, 0.58);
+  }
+}
+.dub-search .dub-search__results a:focus-visible,
+.dub-search .dub-search__results a:focus-visible > span:first-child {
+  color: #C6A443 !important;
+  -webkit-text-fill-color: #C6A443;
+  text-shadow: 0 0 14px rgba(198, 164, 67, 0.58);
+  outline: none;
+}

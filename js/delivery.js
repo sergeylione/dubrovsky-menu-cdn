@@ -1,0 +1,1557 @@
+/* ==========================================================================
+   Dubrovsky QR-Menu — Modular Online Delivery & Cart Layer (delivery.js)
+   Mounts cleanly onto #app rendered by menu.js without breaking dine-in mode.
+   Exposes window.DUBROVSKY_DELIVERY_API (ready for Yandex Delivery & Yandex Pay).
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  const STORAGE_MODE = "dub-delivery-mode";
+  const STORAGE_CART = "dub-delivery-cart";
+  const STORAGE_DRAFT = "dub-delivery-draft";
+  const STORAGE_ORDER = "dub-delivery-last-order";
+
+  const CART_ICON =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.2 11.5a2 2 0 0 0 2 1.5h8.6a2 2 0 0 0 2-1.6L21 7H6"/></svg>';
+
+  const PIN_ICON =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-11a6 6 0 1 1 12 0c0 5.7-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>';
+
+  /* Delivery ordering is paused until Yandex Delivery and Yandex Pay are connected. */
+  const DELIVERY_ORDERING_PAUSED = true;
+
+  const I18N = {
+    ru: {
+      serviceUnavailable: "Сервис временно недоступен",
+      goToDelivery: "Перейти к доставке",
+      dinein: "в зале",
+      delivery: "доставка",
+      cart: "корзина",
+      checkoutCta: "оформить",
+      noteTag: "доставка",
+      noteText: "Доставка кухни и безалкогольных напитков · Алкоголь — только в рестобаре",
+      noteAlcoholOnly: "Этот раздел доступен только в зале рестобара · Для доставки выберите кухню или безалкогольные напитки",
+      addToCart: "+ в корзину",
+      dineinOnly: "только в зале",
+      drawerTitle: "Оформление заказа",
+      drawerSub: "Доставка кухни и безалкогольных напитков",
+      close: "закрыть",
+      orderItems: "Состав заказа",
+      dishesCount: (n) => {
+        const mod10 = n % 10;
+        const mod100 = n % 100;
+        if (mod10 === 1 && mod100 !== 11) return n + " блюдо";
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return n + " блюда";
+        return n + " блюд";
+      },
+      emptyCart: "Корзина доставки пока пуста. Добавьте блюда кухни или безалкогольные напитки.",
+      goToMenu: "перейти к меню",
+      extra: "Дополнительно",
+      cutlery: "приборы",
+      commentLabel: "комментарий кухне",
+      commentPlaceholder: "Без лука, соус отдельно",
+      deliveryTitle: "Доставка",
+      yandexCourier: "яндекс доставка",
+      courierMuted: "курьер",
+      pickup: "самовывоз",
+      pickupAddrShort: "ул. Северная, 85",
+      addressLabel: "адрес доставки · благовещенск",
+      addressPlaceholder: "ул. Ленина, 139, кв. 24",
+      expressCourier: "Экспресс-курьер",
+      pickupReady: "Рестобар «Дубровский», ул. Северная, 85 · ~25 мин",
+      free: "0 ₽",
+      paymentTitle: "Оплата",
+      receipt54: "Электронный чек придёт на email/SMS по 54-ФЗ",
+      payCard: "яндекс пэй",
+      payCardSub: "быстрая оплата",
+      paySbp: "картой или сбп",
+      paySbpSub: "через яндекс",
+      dishesLine: "блюда",
+      deliveryLineCourier: "доставка · яндекс доставка",
+      deliveryLinePickup: "самовывоз · ул. северная, 85",
+      total: "Итого",
+      payBtn: "оплатить",
+      orderNumPrefix: "заказ № ",
+      statusTitle: "Спасибо! Заказ оплачен",
+      statusLeadCard: "Оплата через Яндекс Пэй прошла успешно. Электронный чек отправлен на email/SMS по 54-ФЗ.",
+      statusLeadSbp: "Оплата картой или по СБП через Яндекс прошла успешно. Электронный чек отправлен на email/SMS по 54-ФЗ.",
+      stepPaid: "оплачено",
+      stepKitchen: "заказ передан на кухню",
+      stepCooking: "готовится",
+      stepNow: "сейчас",
+      stepCourier: "курьер яндекс доставки в пути",
+      stepPickupReady: "готов к выдаче на ул. Северная, 85",
+      stepWaiting: "ожидается",
+      etaLabel: "примерное время прибытия",
+      etaPickupLabel: "время готовности",
+      courierLabel: "курьер",
+      trackMapBtn: "отследить курьера на карте",
+      hideMapBtn: "скрыть карту курьера",
+      mapTitle: "маршрут яндекс доставки",
+      mapLive: "курьер назначен · обновляется",
+      mapFrom: "Дубровский · Северная, 85",
+      yourOrder: "Ваш заказ",
+      paidLabel: "Оплачено",
+      deliveryAddrLabel: "адрес доставки",
+      pickupPointLabel: "пункт самовывоза",
+      fromLabel: "откуда",
+      fromVal: "рестобар «дубровский», ул. северная, 85",
+      backToMenu: "вернуться в меню",
+      minShort: "мин",
+      cityPrefix: "благовещенск, ",
+      addedToDelivery: (n) => "Добавлено в корзину доставки · " + n + " шт.",
+      alcoholDineinOnly: "Алкоголь доступен только в зале рестобара",
+    },
+    en: {
+      serviceUnavailable: "Service is temporarily unavailable",
+      goToDelivery: "Go to delivery",
+      dinein: "dine-in",
+      delivery: "delivery",
+      cart: "cart",
+      checkoutCta: "checkout",
+      noteTag: "delivery",
+      noteText: "Kitchen & non-alcoholic drinks delivery · Alcohol is dine-in only",
+      noteAlcoholOnly: "This section is available for dine-in only · Choose kitchen or non-alcoholic drinks for delivery",
+      addToCart: "+ add",
+      dineinOnly: "dine-in only",
+      drawerTitle: "Checkout",
+      drawerSub: "Kitchen & non-alcoholic drinks delivery",
+      close: "close",
+      orderItems: "Your order",
+      dishesCount: (n) => (n === 1 ? "1 item" : n + " items"),
+      emptyCart: "Your delivery cart is empty. Add kitchen dishes or non-alcoholic drinks.",
+      goToMenu: "browse menu",
+      extra: "Extras",
+      cutlery: "cutlery",
+      commentLabel: "kitchen note",
+      commentPlaceholder: "No onions, sauce on the side",
+      deliveryTitle: "Delivery",
+      yandexCourier: "yandex delivery",
+      courierMuted: "courier",
+      pickup: "pickup",
+      pickupAddrShort: "Severnaya St, 85",
+      addressLabel: "delivery address · blagoveshchensk",
+      addressPlaceholder: "Lenina St, 139, apt. 24",
+      expressCourier: "Express courier",
+      pickupReady: "Restobar Dubrovsky, Severnaya St, 85 · ~25 min",
+      free: "0 ₽",
+      paymentTitle: "Payment",
+      receipt54: "Electronic 54-FZ receipt via email/SMS",
+      payCard: "yandex pay",
+      payCardSub: "fast checkout",
+      paySbp: "card or sbp",
+      paySbpSub: "via yandex",
+      dishesLine: "items",
+      deliveryLineCourier: "delivery · yandex delivery",
+      deliveryLinePickup: "pickup · severnaya st, 85",
+      total: "Total",
+      payBtn: "pay",
+      orderNumPrefix: "order #",
+      statusTitle: "Thank you! Order paid",
+      statusLeadCard: "Yandex Pay payment succeeded. Electronic 54-FZ receipt has been sent via email/SMS.",
+      statusLeadSbp: "Card/SBP payment via Yandex succeeded. Electronic 54-FZ receipt has been sent via email/SMS.",
+      stepPaid: "paid",
+      stepKitchen: "sent to kitchen",
+      stepCooking: "preparing",
+      stepNow: "now",
+      stepCourier: "yandex delivery courier on the way",
+      stepPickupReady: "ready for pickup at Severnaya St, 85",
+      stepWaiting: "pending",
+      etaLabel: "estimated arrival",
+      etaPickupLabel: "ready by",
+      courierLabel: "courier",
+      trackMapBtn: "track courier on map",
+      hideMapBtn: "hide courier map",
+      mapTitle: "yandex delivery route",
+      mapLive: "courier assigned · live",
+      mapFrom: "Dubrovsky · Severnaya St, 85",
+      yourOrder: "Your order",
+      paidLabel: "Paid",
+      deliveryAddrLabel: "delivery address",
+      pickupPointLabel: "pickup point",
+      fromLabel: "from",
+      fromVal: "restobar Dubrovsky, severnaya st, 85",
+      backToMenu: "back to menu",
+      minShort: "min",
+      cityPrefix: "blagoveshchensk, ",
+      addedToDelivery: (n) => "Added to delivery cart · " + n,
+      alcoholDineinOnly: "Alcohol is available for dine-in only",
+    },
+    ch: {
+      serviceUnavailable: "服务暂时不可用",
+      goToDelivery: "前往外送",
+      dinein: "堂食",
+      delivery: "外卖配送",
+      cart: "购物车",
+      checkoutCta: "去结算",
+      noteTag: "配送",
+      noteText: "提供菜品与无酒精饮品配送 · 酒水仅限堂食",
+      noteAlcoholOnly: "本分类仅限堂食 · 外卖请选择菜品或无酒精饮品",
+      addToCart: "+ 加入购物车",
+      dineinOnly: "仅限堂食",
+      drawerTitle: "订单结算",
+      drawerSub: "Dubrovsky 菜品与无酒精饮品配送",
+      close: "关闭",
+      orderItems: "订单明细",
+      dishesCount: (n) => n + " 份",
+      emptyCart: "购物车为空，请添加菜品或无酒精饮品。",
+      goToMenu: "返回菜单",
+      extra: "附加选项",
+      cutlery: "餐具",
+      commentLabel: "厨房备注",
+      commentPlaceholder: "不要洋葱，酱汁分装",
+      deliveryTitle: "配送方式",
+      yandexCourier: "yandex 配送",
+      courierMuted: "骑手",
+      pickup: "到店自取",
+      pickupAddrShort: "Severnaya 85",
+      addressLabel: "配送地址 · 布拉戈维申斯克",
+      addressPlaceholder: "Lenina St, 139, 24",
+      expressCourier: "极速骑手",
+      pickupReady: "Dubrovsky 餐厅, Severnaya St, 85 · 约 25 分钟",
+      free: "0 ₽",
+      paymentTitle: "支付方式",
+      receipt54: "电子发票将按 54-FZ 发送至邮箱/短信",
+      payCard: "yandex pay",
+      payCardSub: "快捷支付",
+      paySbp: "银行卡或 sbp",
+      paySbpSub: "通过 yandex",
+      dishesLine: "菜品",
+      deliveryLineCourier: "配送 · yandex 配送",
+      deliveryLinePickup: "自取 · severnaya 85",
+      total: "合计",
+      payBtn: "立即支付",
+      orderNumPrefix: "订单号 ",
+      statusTitle: "感谢下单！已支付",
+      statusLeadCard: "Yandex Pay 支付成功，54-FZ 电子收据已发送至邮箱/短信。",
+      statusLeadSbp: "通过 Yandex 银行卡/SBP 支付成功，54-FZ 电子收据已发送至邮箱/短信。",
+      stepPaid: "已支付",
+      stepKitchen: "已传至后厨",
+      stepCooking: "制作中",
+      stepNow: "当前",
+      stepCourier: "yandex 骑手配送中",
+      stepPickupReady: "可在 Severnaya 85 自取",
+      stepWaiting: "等待中",
+      etaLabel: "预计送达",
+      etaPickupLabel: "预计备好",
+      courierLabel: "骑手",
+      trackMapBtn: "在地图上追踪骑手",
+      hideMapBtn: "隐藏骑手地图",
+      mapTitle: "yandex 配送路线",
+      mapLive: "已分配骑手 · 实时更新",
+      mapFrom: "Dubrovsky · Severnaya 85",
+      yourOrder: "您的订单",
+      paidLabel: "已支付",
+      deliveryAddrLabel: "配送地址",
+      pickupPointLabel: "自取地址",
+      fromLabel: "出发地",
+      fromVal: "Dubrovsky 餐厅, severnaya st, 85",
+      backToMenu: "返回菜单",
+      minShort: "分钟",
+      cityPrefix: "布拉戈维申斯克, ",
+      addedToDelivery: (n) => "已加入外卖购物车 · " + n,
+      alcoholDineinOnly: "酒水仅限堂食",
+    },
+  };
+
+  /* ---------- Clean API Adapter (Yandex Delivery + Yandex Pay API) ---------- */
+  const defaultConfig = Object.assign(
+    {
+      mode: "demo", // "demo" | "live"
+      yandexDeliveryEndpoint: "/api/delivery/yandex",
+      yandexPay: {
+        endpoint: "/api/payment/yandex-pay",
+        merchantId: "",
+        apiKey: "",
+        env: "sandbox", // "sandbox" | "production"
+      },
+      restaurantAddress: "г. Благовещенск, ул. Северная, 85",
+      restaurantCoords: [50.2796, 127.5405],
+      currency: "RUB",
+    },
+    window.DUBROVSKY_DELIVERY_CONFIG || {}
+  );
+
+  const apiAdapter = {
+    config: defaultConfig,
+
+    async estimateDelivery({ address, items, subtotal }) {
+      if (this.config.mode === "live" && this.config.yandexDeliveryEndpoint) {
+        const res = await fetch(this.config.yandexDeliveryEndpoint + "/check-price", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source: this.config.restaurantAddress,
+            destination: address,
+            itemsCount: items.reduce((s, x) => s + x.qty, 0),
+            subtotal,
+          }),
+        });
+        if (!res.ok) throw new Error("Yandex Delivery estimate failed: " + res.status);
+        return await res.json();
+      }
+      // Demo estimator for Blagoveshchensk (ready to swap to live Yandex Delivery API)
+      const clean = String(address || "").trim();
+      const baseFee = clean.length >= 6 ? 290 : 290;
+      const etaMin = clean.toLowerCase().includes("микрорайон") ? 45 : 35;
+      const etaMax = etaMin + 10;
+      return {
+        provider: "yandex_delivery",
+        tariff: "express",
+        fee: baseFee,
+        etaMin,
+        etaMax,
+        available: clean.length >= 4,
+      };
+    },
+
+    async createOrder(payload) {
+      if (this.config.mode === "live" && this.config.yandexDeliveryEndpoint) {
+        const res = await fetch(this.config.yandexDeliveryEndpoint + "/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error("Order creation failed: " + res.status);
+        return await res.json();
+      }
+      const now = new Date();
+      const orderNum = "Д-" + (1040 + (Math.floor(now.getTime() / 1000) % 850));
+      return {
+        orderId: orderNum,
+        createdAt: now.toISOString(),
+        status: "cooking",
+        yandexClaimId: payload.deliveryType === "courier" ? "ya-claim-demo-" + orderNum : null,
+        trackingUrl: null,
+        etaMin: payload.deliveryType === "courier" ? 35 : 25,
+        etaMax: payload.deliveryType === "courier" ? 45 : 30,
+      };
+    },
+
+    yandexPay: {
+      async createOrder({ orderId, amount, items, method }) {
+        const yp = apiAdapter.config.yandexPay || {};
+        if (apiAdapter.config.mode === "live" && yp.endpoint) {
+          const headers = { "Content-Type": "application/json" };
+          if (yp.apiKey) headers["Authorization"] = "Api-Key " + yp.apiKey;
+          const res = await fetch(yp.endpoint + "/orders", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              merchantId: yp.merchantId,
+              orderId,
+              currencyCode: apiAdapter.config.currency || "RUB",
+              availablePaymentMethods: method === "yandex_pay" ? ["SPLIT", "CARD"] : ["CARD", "SBP"],
+              cart: {
+                items: (items || []).map((it) => ({
+                  productId: it.id,
+                  title: it.name,
+                  quantity: { count: String(it.qty) },
+                  total: String(it.lineTotal),
+                })),
+                total: { amount: String(amount) },
+              },
+            }),
+          });
+          if (!res.ok) throw new Error("Yandex Pay createOrder failed: " + res.status);
+          return await res.json();
+        }
+        return {
+          paid: true,
+          orderId,
+          yandexPayOrderId: "yp-demo-" + orderId,
+          merchantId: yp.merchantId || "demo-merchant",
+          method,
+          receipt54fz: true,
+          paymentUrl: null,
+        };
+      },
+    },
+
+    async initiatePayment({ orderId, amount, items, method }) {
+      return await this.yandexPay.createOrder({ orderId, amount, items, method });
+    },
+
+    async getOrderStatus(orderId) {
+      if (this.config.mode === "live" && this.config.yandexDeliveryEndpoint) {
+        const res = await fetch(
+          this.config.yandexDeliveryEndpoint + "/orders/" + encodeURIComponent(orderId)
+        );
+        if (res.ok) return await res.json();
+      }
+      return {
+        orderId,
+        step: "cooking",
+        courier: {
+          provider: "yandex_delivery",
+          tariff: "express",
+          progress: 0.38,
+        },
+      };
+    },
+  };
+
+  window.DUBROVSKY_DELIVERY_API = apiAdapter;
+
+  /* ---------- Internal State ---------- */
+  const dlv = {
+    mode: loadMode(),
+    cart: loadCart(),
+    draft: loadDraft(),
+    dishesById: new Map(),
+    i18n: null,
+    dataLoaded: false,
+    drawerOpen: false,
+    statusOpen: false,
+    mapOpen: false,
+    estimate: { fee: 290, etaMin: 35, etaMax: 45, available: true },
+    lastOrder: loadLastOrder(),
+    syncScheduled: false,
+  };
+
+  function loadMode() {
+    try {
+      const qs = new URLSearchParams(location.search);
+      const qm = qs.get("mode");
+      if (qm === "delivery" || qm === "dinein") {
+        localStorage.setItem(STORAGE_MODE, qm);
+        return qm;
+      }
+      const saved = localStorage.getItem(STORAGE_MODE);
+      return saved === "delivery" ? "delivery" : "dinein";
+    } catch {
+      return "dinein";
+    }
+  }
+
+  function saveMode() {
+    try {
+      localStorage.setItem(STORAGE_MODE, dlv.mode);
+    } catch {}
+  }
+
+  function loadCart() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_CART) || "{}");
+      if (raw && typeof raw === "object") {
+        const clean = {};
+        for (const [k, v] of Object.entries(raw)) {
+          const n = Math.floor(Number(v) || 0);
+          if (n > 0) clean[k] = n;
+        }
+        return clean;
+      }
+    } catch {}
+    return {};
+  }
+
+  function saveCart() {
+    try {
+      localStorage.setItem(STORAGE_CART, JSON.stringify(dlv.cart));
+    } catch {}
+  }
+
+  function loadDraft() {
+    const def = {
+      cutlery: 2,
+      comment: "",
+      deliveryType: "courier", // "courier" | "pickup"
+      address: "ул. Ленина, 139, кв. 24",
+      paymentMethod: "yandex_pay", // "yandex_pay" | "yandex_card_sbp"
+    };
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_DRAFT) || "null");
+      if (raw && typeof raw === "object") return Object.assign(def, raw);
+    } catch {}
+    return def;
+  }
+
+  function saveDraft() {
+    try {
+      localStorage.setItem(STORAGE_DRAFT, JSON.stringify(dlv.draft));
+    } catch {}
+  }
+
+  function loadLastOrder() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_ORDER) || "null");
+    } catch {
+      return null;
+    }
+  }
+
+  function saveLastOrder() {
+    try {
+      if (dlv.lastOrder) localStorage.setItem(STORAGE_ORDER, JSON.stringify(dlv.lastOrder));
+    } catch {}
+  }
+
+  /* ---------- Helpers ---------- */
+  function currentLang() {
+    try {
+      const activeBtn = document.querySelector(".sidebar__link-language.active, .dub-lang__btn.is--active");
+      if (activeBtn && activeBtn.dataset.lang) {
+        const l = activeBtn.dataset.lang;
+        if (l === "en" || l === "ch" || l === "ru") return l;
+      }
+      const s = localStorage.getItem("dubrovsky-lang") || localStorage.getItem("dub-menu-lang") || "ru";
+      return s === "en" || s === "ch" ? s : "ru";
+    } catch {
+      return "ru";
+    }
+  }
+
+  function t(key) {
+    const l = currentLang();
+    return (I18N[l] && I18N[l][key] !== undefined) ? I18N[l][key] : I18N.ru[key];
+  }
+
+  function formatRub(n) {
+    const num = Math.round(Number(n) || 0);
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽";
+  }
+
+  function esc(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function resolveAsset(path) {
+    if (!path) return "";
+    if (/^(https?:|data:|\/)/.test(path)) return path;
+    const map = window.DUB_TILDA_FILES || {};
+    if (map[path]) return map[path];
+    const base = String(window.DUB_MENU_BASE || "").replace(/\/$/, "");
+    return (base ? base + "/" : "") + path;
+  }
+
+  function isAlcoholicDish(dish) {
+    if (!dish) return false;
+    if (dish.section === "kitchen") return false;
+    const cat = String(dish.category || "").toUpperCase();
+    const grp = String(dish.group || "").toUpperCase();
+    if (dish.section === "wine") {
+      return !cat.includes("БЕЗАЛКОГОЛЬН");
+    }
+    if (dish.section === "bar") {
+      if (grp === "БЕЗАЛКОГОЛЬНЫЕ НАПИТКИ" || grp === "ГОРЯЧИЕ НАПИТКИ") return false;
+      if (cat.includes("БЕЗАЛКОГОЛЬН")) return false;
+      return true;
+    }
+    return false;
+  }
+
+  function localizedDishName(dish) {
+    const l = currentLang();
+    if (l !== "ru" && dlv.i18n?.dishes?.[dish.id]?.[l]?.name) {
+      return dlv.i18n.dishes[dish.id][l].name;
+    }
+    return dish.name;
+  }
+
+  function dishWeight(dish) {
+    const raw = String(dish.weight || dish.volume || "").trim();
+    if (!raw) return "";
+    if (/^\d+(\.\d+)?$/.test(raw)) {
+      const l = currentLang();
+      return raw + (l === "en" ? " g" : l === "ch" ? " 克" : " г");
+    }
+    return raw;
+  }
+
+  function cartEntries() {
+    const list = [];
+    for (const [id, qty] of Object.entries(dlv.cart)) {
+      const dish = dlv.dishesById.get(id);
+      if (!dish || isAlcoholicDish(dish) || qty <= 0) continue;
+      list.push({
+        id,
+        dish,
+        qty,
+        price: Number(dish.price) || 0,
+        lineTotal: (Number(dish.price) || 0) * qty,
+      });
+    }
+    return list;
+  }
+
+  function cartStats() {
+    const items = cartEntries();
+    let count = 0;
+    let subtotal = 0;
+    for (const it of items) {
+      count += it.qty;
+      subtotal += it.lineTotal;
+    }
+    const fee = dlv.draft.deliveryType === "courier" && count > 0 ? dlv.estimate.fee : 0;
+    return { items, count, subtotal, fee, total: subtotal + fee };
+  }
+
+  /* ---------- Data Loader ---------- */
+  function dataUrl(rel) {
+    const map = window.DUB_TILDA_FILES || {};
+    if (map[rel]) return map[rel];
+    const base = String(window.DUB_MENU_BASE || "").replace(/\/$/, "");
+    return (base ? base + "/" : "") + rel;
+  }
+
+  async function loadMenuData() {
+    try {
+      const [dataRes, i18nRes] = await Promise.all([
+        fetch(dataUrl("data/menu-data.json")).then((r) => r.json()),
+        fetch(dataUrl("data/menu-i18n.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
+      dlv.i18n = i18nRes;
+      dlv.dishesById.clear();
+      for (const sec of dataRes.sections || []) {
+        for (const d of sec.dishes || []) {
+          dlv.dishesById.set(d.id, d);
+        }
+      }
+      // Clean any alcoholic or stale IDs from delivery cart
+      let dirty = false;
+      for (const id of Object.keys(dlv.cart)) {
+        const d = dlv.dishesById.get(id);
+        if (!d || isAlcoholicDish(d)) {
+          delete dlv.cart[id];
+          dirty = true;
+        }
+      }
+      if (dirty) saveCart();
+      dlv.dataLoaded = true;
+      await refreshEstimate();
+      scheduleSync();
+    } catch (err) {
+      console.error("[dubrovsky-delivery] Failed to load menu data:", err);
+    }
+  }
+
+  async function refreshEstimate() {
+    try {
+      const stats = cartStats();
+      const est = await apiAdapter.estimateDelivery({
+        address: dlv.draft.address,
+        items: stats.items.map((x) => ({ id: x.id, qty: x.qty, price: x.price })),
+        subtotal: stats.subtotal,
+      });
+      if (est && typeof est.fee === "number") {
+        dlv.estimate = est;
+      }
+    } catch (e) {
+      console.warn("[dubrovsky-delivery] estimate error:", e);
+    }
+  }
+
+  /* ---------- DOM Rendering & Mounting ---------- */
+  function modeSwitchMarkup() {
+    const isDel = dlv.mode === "delivery";
+    return (
+      '<div class="dlv-mode" role="group" aria-label="Mode">' +
+      '<button type="button" class="dlv-mode__btn' + (!isDel ? " is--active" : "") + '" data-dlv-mode="dinein" aria-pressed="' + (!isDel) + '">' + esc(t("dinein")) + "</button>" +
+      '<button type="button" class="dlv-mode__btn' + (isDel ? " is--active" : "") + '" data-dlv-mode="delivery" aria-pressed="' + isDel + '">' + esc(t("delivery")) + "</button>" +
+      "</div>"
+    );
+  }
+
+  function accountBtnMarkup() {
+    // Guest personal account entry point (rendered by js/account.js)
+    return typeof window.DUBROVSKY_ACCOUNT_BUTTON === "function" ? window.DUBROVSKY_ACCOUNT_BUTTON() : "";
+  }
+
+  function cartBtnMarkup() {
+    const stats = cartStats();
+    const sumPart = stats.count > 0
+      ? '<span class="dlv-cart__dot">·</span><span class="dlv-cart__sum">' + esc(formatRub(stats.subtotal)) + "</span>"
+      : "";
+    return (
+      '<button type="button" class="dlv-cart" data-dlv-open-checkout>' +
+      CART_ICON +
+      '<span>' + esc(t("cart")) + "</span>" +
+      '<span class="dlv-cart__dot">·</span>' +
+      '<span class="dlv-cart__count">' + stats.count + "</span>" +
+      sumPart +
+      "</button>"
+    );
+  }
+
+  function ensureOverlays() {
+    if (!document.getElementById("dlv-checkout-overlay")) {
+      const ov = document.createElement("div");
+      ov.id = "dlv-checkout-overlay";
+      ov.className = "dlv-overlay";
+      ov.hidden = true;
+      document.body.appendChild(ov);
+    }
+    if (!document.getElementById("dlv-status-overlay")) {
+      const ov = document.createElement("div");
+      ov.id = "dlv-status-overlay";
+      ov.className = "dlv-overlay";
+      ov.hidden = true;
+      document.body.appendChild(ov);
+    }
+    if (!document.getElementById("dlv-mob-cartbar")) {
+      const bar = document.createElement("div");
+      bar.id = "dlv-mob-cartbar";
+      bar.className = "dlv-mob-cartbar";
+      bar.hidden = true;
+      bar.setAttribute("role", "button");
+      bar.setAttribute("tabindex", "0");
+      bar.setAttribute("data-dlv-open-checkout", "1");
+      document.body.appendChild(bar);
+    }
+  }
+
+  function mountHeaders() {
+    const stats = cartStats();
+    const isDel = dlv.mode === "delivery";
+    document.body.classList.toggle("is--dlv-delivery", isDel);
+    document.body.classList.toggle("has--dlv-items", isDel && stats.count > 0);
+
+    // 1. Desktop & Tablet navbar injection
+    const navbar = document.querySelector(".navbar.kitchen-navbar");
+    let existingFloat = document.getElementById("dlv-head-floating");
+    if (navbar) {
+      if (existingFloat) existingFloat.remove();
+      let head = navbar.querySelector(".dlv-head");
+      if (!head) {
+        head = document.createElement("div");
+        head.className = "dlv-head";
+        const layoutBtns = navbar.querySelector(".navbar__layout-btns");
+        if (layoutBtns) navbar.insertBefore(head, layoutBtns);
+        else navbar.appendChild(head);
+      }
+      head.innerHTML = modeSwitchMarkup() + (isDel ? cartBtnMarkup() : "") + accountBtnMarkup();
+    } else if (document.querySelector(".main .main__hero, .main .sections-container, .dub-phone-home")) {
+      // Start screen (5 columns): no delivery / cart / account panel
+      if (existingFloat) existingFloat.remove();
+    } else if (document.querySelector("#app > *")) {
+      // Dish detail page on desktop/tablet: floating pill bar
+      if (!existingFloat) {
+        existingFloat = document.createElement("div");
+        existingFloat.id = "dlv-head-floating";
+        existingFloat.className = "dlv-head dlv-head--floating";
+        document.body.appendChild(existingFloat);
+      }
+      existingFloat.innerHTML = modeSwitchMarkup() + (isDel ? cartBtnMarkup() : "") + accountBtnMarkup();
+    }
+
+    // 2. Mobile mode bar (below .dub-section-bar or .dub-mobile-brand)
+    const mobAnchor = document.querySelector(".dub-section-bar") || document.querySelector(".dub-mobile-brand");
+    if (mobAnchor && mobAnchor.parentNode) {
+      let mobBar = mobAnchor.parentNode.querySelector(".dlv-mobile-bar");
+      if (!mobBar) {
+        mobBar = document.createElement("div");
+        mobBar.className = "dlv-mobile-bar";
+        mobAnchor.parentNode.insertBefore(mobBar, mobAnchor.nextSibling);
+      }
+      mobBar.innerHTML = modeSwitchMarkup() + (isDel ? cartBtnMarkup() : "") + accountBtnMarkup();
+    }
+
+    // 3. Mobile floating bottom cart bar
+    const mobCartBar = document.getElementById("dlv-mob-cartbar");
+    if (mobCartBar) {
+      if (isDel && stats.count > 0 && !dlv.drawerOpen && !dlv.statusOpen) {
+        mobCartBar.hidden = false;
+        mobCartBar.innerHTML =
+          '<div class="dlv-mob-cartbar__info">' +
+          CART_ICON +
+          '<span>' + esc(t("cart")) + ' · ' + stats.count + '</span>' +
+          '<span class="dlv-mob-cartbar__sum">' + esc(formatRub(stats.subtotal)) + '</span>' +
+          '</div>' +
+          '<span class="dlv-mob-cartbar__cta">' + esc(t("checkoutCta")) + '</span>';
+      } else {
+        mobCartBar.hidden = true;
+      }
+    }
+
+    // 4. Keep sidebar & mobile section-bar order counter synced in delivery mode
+    if (isDel) {
+      document.querySelectorAll(".cart__item-num").forEach((el) => {
+        el.textContent = String(stats.count);
+      });
+    }
+  }
+
+  function unavailableHtml(extraClass) {
+    if (!DELIVERY_ORDERING_PAUSED) return "";
+    return '<div class="dlv-unavailable-row' + (extraClass ? " " + extraClass : "") + '">' +
+      '<div class="dlv-unavailable" role="status">' +
+      '<span class="dlv-unavailable__dot" aria-hidden="true"></span>' +
+      "<span>" + esc(t("serviceUnavailable")) + "</span></div>" +
+      '<a class="dlv-unavailable__link" href="https://dubrest.ru/#delivery">' + esc(t("goToDelivery")) + "</a>" +
+      "</div>";
+  }
+
+  function mountUnavailableBanner() {
+    document.querySelectorAll(".dlv-unavailable-row.dlv-unavailable--page").forEach((el) => el.remove());
+    if (!DELIVERY_ORDERING_PAUSED || dlv.mode !== "delivery") return;
+    const html = unavailableHtml("dlv-unavailable--page");
+    if (!html) return;
+    const make = () => {
+      const d = document.createElement("div");
+      d.innerHTML = html;
+      return d.firstElementChild;
+    };
+    const visible = (el) => el && el.getClientRects().length > 0 && getComputedStyle(el).display !== "none";
+    let placed = false;
+    const info = document.querySelector(".list__info-container");
+    if (info) {
+      const b = make();
+      // Below the heading block (not inside it): the heading row is a 1440px-wide flex row,
+      // so an item placed to the right of the title would be off-screen on iPad.
+      info.parentNode.insertBefore(b, info.nextSibling);
+      placed = true;
+    }
+    // Dish / drink / wine cards: the page is a flex row, so an in-flow banner would become a column.
+    if (!placed && document.querySelector(".body--is-kitchen-page, .body--is-bar-page, .body--is-wine-page")) {
+      const b = make();
+      b.classList.add("dlv-unavailable--floating");
+      document.body.appendChild(b);
+      placed = true;
+    }
+    if (!placed) {
+      const bars = [...document.querySelectorAll(".dlv-mobile-bar, .dlv-head")].filter(visible);
+      const bar = bars[0];
+      if (bar && !bar.classList.contains("dlv-head--floating") && bar.parentNode) {
+        bar.parentNode.insertBefore(make(), bar.nextSibling);
+        placed = true;
+      }
+    }
+    if (!placed) {
+      const b = make();
+      b.classList.add("dlv-unavailable--floating");
+      document.body.appendChild(b);
+    }
+  }
+
+  function mountDeliveryNote() {
+    const infoContainer = document.querySelector(".list__info-container");
+    if (!infoContainer) return;
+    let note = infoContainer.querySelector(".dlv-note");
+    if (dlv.mode !== "delivery") {
+      if (note) note.remove();
+      return;
+    }
+    // Check if all visible cards in current category are alcoholic
+    const cardBtns = [...document.querySelectorAll(".category__item--new [data-add]")];
+    const uniqueIds = new Set(cardBtns.map((b) => b.dataset.add));
+    let allAlcohol = uniqueIds.size > 0;
+    for (const id of uniqueIds) {
+      const d = dlv.dishesById.get(id);
+      if (d && !isAlcoholicDish(d)) {
+        allAlcohol = false;
+        break;
+      }
+    }
+    if (!note) {
+      note = document.createElement("div");
+      note.className = "dlv-note";
+      infoContainer.appendChild(note);
+    }
+    note.innerHTML =
+      '<span class="dlv-note__tag">' + esc(t("noteTag")) + "</span>" +
+      '<span>' + esc(allAlcohol ? t("noteAlcoholOnly") : t("noteText")) + "</span>";
+  }
+
+  function cardControlHtml(dishId) {
+    const dish = dlv.dishesById.get(dishId);
+    if (!dish) return "";
+    if (isAlcoholicDish(dish)) {
+      return '<span class="dlv-badge-dinein">' + esc(t("dineinOnly")) + "</span>";
+    }
+    const qty = Number(dlv.cart[dishId] || 0);
+    if (qty > 0) {
+      return (
+        '<div class="dlv-stepper">' +
+        '<button type="button" class="dlv-stepper__btn" data-dlv-dec="' + esc(dishId) + '" aria-label="−">−</button>' +
+        '<span class="dlv-stepper__num">' + qty + "</span>" +
+        '<button type="button" class="dlv-stepper__btn" data-dlv-inc="' + esc(dishId) + '" aria-label="+">+</button>' +
+        "</div>"
+      );
+    }
+    return '<button type="button" class="dlv-add" data-dlv-add="' + esc(dishId) + '">' + esc(t("addToCart")) + "</button>";
+  }
+
+  function mountCards() {
+    if (!dlv.dataLoaded) return;
+    const isDel = dlv.mode === "delivery";
+    const plusBtns = document.querySelectorAll(".category__item--new .dub-plus[data-add], .card__counter-container .dub-plus[data-add]");
+    plusBtns.forEach((btn) => {
+      const dishId = btn.dataset.add;
+      const dish = dlv.dishesById.get(dishId);
+      const card = btn.closest(".category__item--new");
+      if (card) {
+        card.classList.toggle("is--dlv-alcohol", isDel && isAlcoholicDish(dish));
+      }
+      const parent = btn.parentElement;
+      if (!parent) return;
+      let ctrl = parent.querySelector(".dlv-card-ctrl");
+      if (!isDel) {
+        if (ctrl) ctrl.remove();
+        return;
+      }
+      if (!ctrl) {
+        ctrl = document.createElement("div");
+        ctrl.className = "dlv-card-ctrl";
+        parent.appendChild(ctrl);
+      }
+      ctrl.innerHTML = cardControlHtml(dishId);
+    });
+  }
+
+  /* ---------- Checkout Drawer ---------- */
+  function renderDrawer() {
+    const ov = document.getElementById("dlv-checkout-overlay");
+    if (!ov) return;
+    if (!dlv.drawerOpen) {
+      ov.hidden = true;
+      return;
+    }
+    const stats = cartStats();
+    const isCourier = dlv.draft.deliveryType === "courier";
+    const isCard = dlv.draft.paymentMethod !== "yandex_card_sbp";
+    const addrValid = String(dlv.draft.address || "").trim().length >= 4;
+
+    const itemsHtml = stats.items.length
+      ? stats.items
+          .map((it) => {
+            const name = localizedDishName(it.dish);
+            const meta = dishWeight(it.dish);
+            const thumb = it.dish.photo ? '<img src="' + esc(resolveAsset(it.dish.photo)) + '" alt="">' : "";
+            return (
+              '<div class="dlv-row">' +
+              '<div class="dlv-thumb">' + thumb + "</div>" +
+              '<div><div class="dlv-row__name">' + esc(name) + "</div>" +
+              (meta ? '<div class="dlv-row__meta">' + esc(meta) + "</div>" : "") +
+              "</div>" +
+              '<div class="dlv-stepper dlv-stepper--sm">' +
+              '<button type="button" class="dlv-stepper__btn" data-dlv-dec="' + esc(it.id) + '" aria-label="−">−</button>' +
+              '<span class="dlv-stepper__num">' + it.qty + "</span>" +
+              '<button type="button" class="dlv-stepper__btn" data-dlv-inc="' + esc(it.id) + '" aria-label="+">+</button>' +
+              "</div>" +
+              '<div class="dlv-row__price">' + esc(formatRub(it.lineTotal)) + "</div>" +
+              "</div>"
+            );
+          })
+          .join("")
+      : '<div class="dlv-empty-box"><p class="dlv-empty-box__text">' +
+        esc(t("emptyCart")) +
+        '</p><button type="button" class="dlv-pay-btn dlv-pay-btn--ghost" data-dlv-close-checkout>' +
+        esc(t("goToMenu")) +
+        "</button></div>";
+
+    const deliveryDetailHtml = isCourier
+      ? '<div class="dlv-field">' +
+        '<label class="dlv-label" for="dlv-addr-input">' + esc(t("addressLabel")) + "</label>" +
+        '<div class="dlv-input-wrap">' +
+        '<input id="dlv-addr-input" class="dlv-input dlv-input--addr" type="text" data-dlv-field="address" value="' + esc(dlv.draft.address) + '" placeholder="' + esc(t("addressPlaceholder")) + '">' +
+        (addrValid ? '<span class="dlv-input__ok" aria-hidden="true">✓</span>' : "") +
+        "</div>" +
+        "</div>" +
+        '<div class="dlv-calc">' +
+        '<div class="dlv-calc__left">' +
+        '<span class="dlv-ya"><span class="dlv-ya__mark">Я</span><span>' + esc(t("yandexCourier")) + "</span></span>" +
+        '<span class="dlv-calc__text">' + esc(t("expressCourier")) + " · ~" + dlv.estimate.etaMin + "–" + dlv.estimate.etaMax + " " + esc(t("minShort")) + "</span>" +
+        "</div>" +
+        '<div class="dlv-calc__price">' + esc(formatRub(dlv.estimate.fee)) + "</div>" +
+        "</div>"
+      : '<div class="dlv-calc">' +
+        '<div class="dlv-calc__left"><span class="dlv-calc__text">' + esc(t("pickupReady")) + "</span></div>" +
+        '<div class="dlv-calc__price">' + esc(t("free")) + "</div>" +
+        "</div>";
+
+    const canSubmit = stats.count > 0 && (!isCourier || addrValid);
+
+    ov.innerHTML =
+      '<div class="dlv-dim" data-dlv-close-checkout></div>' +
+      '<aside class="dlv-drawer" role="dialog" aria-modal="true" aria-label="' + esc(t("drawerTitle")) + '">' +
+      '<div class="dlv-drawer__handle" aria-hidden="true"></div>' +
+      '<div class="dlv-drawer__bar">' +
+      '<div>' +
+      '<h2 class="dlv-drawer__title">' + esc(t("drawerTitle")) + "</h2>" +
+      '<p class="dlv-drawer__sub">' + esc(t("drawerSub")) + "</p>" +
+      "</div>" +
+      '<button type="button" class="dlv-drawer__close" data-dlv-close-checkout>' + esc(t("close")) + "</button>" +
+      "</div>" +
+      '<div class="dlv-drawer__body">' +
+      unavailableHtml("dlv-unavailable--drawer") +
+      '<section class="dlv-sec">' +
+      '<div class="dlv-sec__head">' +
+      '<h3 class="dlv-sec__title">' + esc(t("orderItems")) + "</h3>" +
+      '<span class="dlv-sec__hint">' + esc(t("dishesCount")(stats.count)) + "</span>" +
+      "</div>" +
+      itemsHtml +
+      "</section>" +
+      (stats.count > 0
+        ? '<section class="dlv-sec">' +
+          '<div class="dlv-sec__head"><h3 class="dlv-sec__title">' + esc(t("extra")) + "</h3></div>" +
+          '<div class="dlv-extra">' +
+          '<div class="dlv-extra__cutlery">' +
+          '<span class="dlv-label">' + esc(t("cutlery")) + "</span>" +
+          '<div class="dlv-stepper dlv-stepper--sm">' +
+          '<button type="button" class="dlv-stepper__btn" data-dlv-cutlery="-1" aria-label="−">−</button>' +
+          '<span class="dlv-stepper__num">' + dlv.draft.cutlery + "</span>" +
+          '<button type="button" class="dlv-stepper__btn" data-dlv-cutlery="1" aria-label="+">+</button>' +
+          "</div>" +
+          "</div>" +
+          '<div class="dlv-extra__comment">' +
+          '<label class="dlv-label" for="dlv-comment-input">' + esc(t("commentLabel")) + "</label>" +
+          '<input id="dlv-comment-input" class="dlv-input" type="text" data-dlv-field="comment" value="' + esc(dlv.draft.comment) + '" placeholder="' + esc(t("commentPlaceholder")) + '">' +
+          "</div>" +
+          "</div>" +
+          "</section>" +
+          '<section class="dlv-sec">' +
+          '<div class="dlv-sec__head"><h3 class="dlv-sec__title">' + esc(t("deliveryTitle")) + "</h3></div>" +
+          '<div class="dlv-seg">' +
+          '<button type="button" class="dlv-seg__btn' + (isCourier ? " is--active" : "") + '" data-dlv-type="courier">' +
+          '<span class="dlv-ya"><span class="dlv-ya__mark">Я</span><span>' + esc(t("yandexCourier")) + "</span></span>" +
+          '<span class="dlv-seg__muted">' + esc(t("courierMuted")) + "</span>" +
+          "</button>" +
+          '<button type="button" class="dlv-seg__btn' + (!isCourier ? " is--active" : "") + '" data-dlv-type="pickup">' +
+          '<span>' + esc(t("pickup")) + "</span>" +
+          '<span class="dlv-seg__muted">' + esc(t("pickupAddrShort")) + "</span>" +
+          "</button>" +
+          "</div>" +
+          deliveryDetailHtml +
+          "</section>"
+        : "") +
+      "</div>" +
+      (stats.count > 0
+        ? '<div class="dlv-drawer__foot">' +
+          '<div class="dlv-sec dlv-sec--pay">' +
+          '<div class="dlv-sec__head">' +
+          '<h3 class="dlv-sec__title">' + esc(t("paymentTitle")) + "</h3>" +
+          '<p class="dlv-receipt">' + esc(t("receipt54")) + "</p>" +
+          "</div>" +
+          '<div class="dlv-pay">' +
+          '<button type="button" class="dlv-pay__opt' + (isCard ? " is--active" : "") + '" data-dlv-pay="yandex_pay">' +
+          '<span class="dlv-radio"></span>' +
+          '<span>' + esc(t("payCard")) + ' <span class="dlv-pay__sub">' + esc(t("payCardSub")) + "</span></span>" +
+          "</button>" +
+          '<button type="button" class="dlv-pay__opt' + (!isCard ? " is--active" : "") + '" data-dlv-pay="yandex_card_sbp">' +
+          '<span class="dlv-radio"></span>' +
+          '<span>' + esc(t("paySbp")) + ' <span class="dlv-pay__sub">' + esc(t("paySbpSub")) + "</span></span>" +
+          "</button>" +
+          "</div>" +
+          "</div>" +
+          '<div class="dlv-sum">' +
+          '<div class="dlv-sum__line"><span>' + esc(t("dishesLine")) + " · " + stats.count + "</span><span>" + esc(formatRub(stats.subtotal)) + "</span></div>" +
+          '<div class="dlv-sum__line"><span>' + esc(isCourier ? t("deliveryLineCourier") : t("deliveryLinePickup")) + "</span><span>" + esc(formatRub(stats.fee)) + "</span></div>" +
+          '<div class="dlv-sum__line dlv-sum__line--total"><span>' + esc(t("total")) + "</span><span>" + esc(formatRub(stats.total)) + "</span></div>" +
+          "</div>" +
+          '<button type="button" class="dlv-pay-btn" data-dlv-submit' + (canSubmit && !DELIVERY_ORDERING_PAUSED ? "" : " disabled") +
+          (DELIVERY_ORDERING_PAUSED ? ' aria-disabled="true" data-dlv-paused="1"' : "") + ">" +
+          (DELIVERY_ORDERING_PAUSED ? esc(t("serviceUnavailable")) : esc(t("payBtn")) + " " + esc(formatRub(stats.total))) +
+          "</button>" +
+          "</div>"
+        : "") +
+      "</aside>";
+
+    ov.hidden = false;
+  }
+
+  /* ---------- Status & Courier Tracking Screen ---------- */
+  function formatTimeHHMM(date) {
+    const h = String(date.getHours()).padStart(2, "0");
+    const m = String(date.getMinutes()).padStart(2, "0");
+    return h + ":" + m;
+  }
+
+  function formatDateHeader(date) {
+    const l = currentLang();
+    const monthsRu = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+    const monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const day = date.getDate();
+    const hm = formatTimeHHMM(date);
+    if (l === "en") return monthsEn[date.getMonth()] + " " + day + ", " + hm;
+    if (l === "ch") return (date.getMonth() + 1) + "月" + day + "日 " + hm;
+    return day + " " + monthsRu[date.getMonth()] + ", " + hm;
+  }
+
+  function renderStatus() {
+    const ov = document.getElementById("dlv-status-overlay");
+    if (!ov) return;
+    if (!dlv.statusOpen || !dlv.lastOrder) {
+      ov.hidden = true;
+      return;
+    }
+    const ord = dlv.lastOrder;
+    const created = new Date(ord.createdAt || Date.now());
+    const kitchenAt = new Date(created.getTime() + 60000);
+    const etaStart = new Date(created.getTime() + (ord.etaMin || 35) * 60000);
+    const etaEnd = new Date(created.getTime() + (ord.etaMax || 45) * 60000);
+    const isCourier = ord.deliveryType === "courier";
+    const lead = ord.paymentMethod === "yandex_card_sbp" ? t("statusLeadSbp") : t("statusLeadCard");
+
+    const itemsHtml = (ord.items || [])
+      .map((it) => {
+        const dish = dlv.dishesById.get(it.id);
+        const name = dish ? localizedDishName(dish) : it.name;
+        const photo = dish?.photo || it.photo || "";
+        return (
+          '<div class="dlv-srow">' +
+          '<div class="dlv-thumb">' + (photo ? '<img src="' + esc(resolveAsset(photo)) + '" alt="">' : "") + "</div>" +
+          '<div class="dlv-srow__name">' + esc(name) + "</div>" +
+          '<div class="dlv-srow__qty">× ' + it.qty + "</div>" +
+          '<div class="dlv-srow__price">' + esc(formatRub(it.lineTotal)) + "</div>" +
+          "</div>"
+        );
+      })
+      .join("");
+
+    const destDisplay = isCourier
+      ? t("cityPrefix") + String(ord.address || "").toLowerCase()
+      : t("fromVal");
+
+    const mapBlock = isCourier
+      ? '<button type="button" class="dlv-pay-btn dlv-pay-btn--ghost" data-dlv-toggle-map>' +
+        PIN_ICON + " " + esc(dlv.mapOpen ? t("hideMapBtn") : t("trackMapBtn")) +
+        "</button>" +
+        '<div class="dlv-map"' + (dlv.mapOpen ? "" : " hidden") + ">" +
+        '<div class="dlv-map__head">' +
+        '<span class="dlv-label">' + esc(t("mapTitle")) + "</span>" +
+        '<span class="dlv-sec__hint">' + esc(t("mapLive")) + "</span>" +
+        "</div>" +
+        '<div class="dlv-map__canvas">' +
+        '<svg class="dlv-map__svg" viewBox="0 0 420 120" preserveAspectRatio="none" aria-hidden="true">' +
+        '<path d="M 32 92 C 110 86, 155 44, 230 48 S 335 30, 386 28" fill="none" stroke="rgba(241,233,218,0.18)" stroke-width="3" stroke-dasharray="6 6"/>' +
+        '<path d="M 32 92 C 110 86, 155 44, 210 47" fill="none" stroke="#C6A443" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="92" r="6" fill="#F1E9DA"/>' +
+        '<circle cx="210" cy="47" r="11" fill="rgba(198,164,67,0.25)"/>' +
+        '<circle cx="210" cy="47" r="5.5" fill="#FC3F1D" stroke="#F1E9DA" stroke-width="1.5"/>' +
+        '<circle cx="386" cy="28" r="6" fill="#C6A443"/>' +
+        "</svg>" +
+        "</div>" +
+        '<div class="dlv-map__foot">' +
+        '<span>' + esc(t("mapFrom")) + "</span>" +
+        '<span>' + esc(ord.address) + "</span>" +
+        "</div>" +
+        "</div>"
+      : "";
+
+    ov.innerHTML =
+      '<div class="dlv-dim dlv-dim--strong" data-dlv-close-status></div>' +
+      '<div class="dlv-status" role="dialog" aria-modal="true" aria-label="' + esc(t("statusTitle")) + '">' +
+      '<div class="dlv-status__main">' +
+      '<div class="dlv-status__eyebrow">' + esc(t("orderNumPrefix")) + esc(ord.orderId) + " · " + esc(formatDateHeader(created)) + "</div>" +
+      '<h2 class="dlv-status__title">' + esc(t("statusTitle")) + "</h2>" +
+      '<p class="dlv-status__lead">' + esc(lead) + "</p>" +
+      '<ol class="dlv-track">' +
+      '<li class="dlv-track__step is--done"><span class="dlv-track__dot">✓</span><div><div class="dlv-track__name">' + esc(t("stepPaid")) + '</div><div class="dlv-track__time">' + esc(formatTimeHHMM(created)) + "</div></div></li>" +
+      '<li class="dlv-track__step is--done"><span class="dlv-track__dot">✓</span><div><div class="dlv-track__name">' + esc(t("stepKitchen")) + '</div><div class="dlv-track__time">' + esc(formatTimeHHMM(kitchenAt)) + "</div></div></li>" +
+      '<li class="dlv-track__step is--current"><span class="dlv-track__dot"></span><div><div class="dlv-track__name">' + esc(t("stepCooking")) + '</div><div class="dlv-track__time">' + esc(t("stepNow")) + "</div></div></li>" +
+      '<li class="dlv-track__step"><span class="dlv-track__dot"></span><div><div class="dlv-track__name">' + esc(isCourier ? t("stepCourier") : t("stepPickupReady")) + '</div><div class="dlv-track__time">' + esc(t("stepWaiting")) + "</div></div></li>" +
+      "</ol>" +
+      '<div class="dlv-status__meta">' +
+      '<div><span class="dlv-label">' + esc(isCourier ? t("etaLabel") : t("etaPickupLabel")) + '</span><div class="dlv-eta__time">' + esc(formatTimeHHMM(etaStart)) + "–" + esc(formatTimeHHMM(etaEnd)) + "</div></div>" +
+      (isCourier
+        ? '<div class="dlv-courier-box"><span class="dlv-label">' + esc(t("courierLabel")) + '</span><div class="dlv-courier-box__row"><span class="dlv-ya"><span class="dlv-ya__mark">Я</span><span>' + esc(t("yandexCourier")) + '</span></span><span class="dlv-calc__text">' + esc(t("expressCourier")) + "</span></div></div>"
+        : "") +
+      "</div>" +
+      mapBlock +
+      "</div>" +
+      '<aside class="dlv-status__side">' +
+      '<h3 class="dlv-status__side-title">' + esc(t("yourOrder")) + "</h3>" +
+      '<div class="dlv-status__items">' + itemsHtml + "</div>" +
+      '<div class="dlv-sum">' +
+      '<div class="dlv-sum__line"><span>' + esc(t("dishesLine")) + " · " + ord.count + "</span><span>" + esc(formatRub(ord.subtotal)) + "</span></div>" +
+      '<div class="dlv-sum__line"><span>' + esc(isCourier ? t("deliveryLineCourier") : t("deliveryLinePickup")) + "</span><span>" + esc(formatRub(ord.fee)) + "</span></div>" +
+      '<div class="dlv-sum__line dlv-sum__line--total"><span>' + esc(t("paidLabel")) + "</span><span>" + esc(formatRub(ord.total)) + "</span></div>" +
+      "</div>" +
+      '<div class="dlv-status__addr">' +
+      '<div><span class="dlv-label">' + esc(isCourier ? t("deliveryAddrLabel") : t("pickupPointLabel")) + '</span><div class="dlv-status__addr-val">' + esc(destDisplay) + "</div></div>" +
+      '<div><span class="dlv-label">' + esc(t("fromLabel")) + '</span><div class="dlv-status__addr-val">' + esc(t("fromVal")) + "</div></div>" +
+      "</div>" +
+      '<button type="button" class="dlv-back" data-dlv-close-status>' + esc(t("backToMenu")) + "</button>" +
+      "</aside>" +
+      "</div>";
+
+    ov.hidden = false;
+  }
+
+  /* ---------- Sync Loop ---------- */
+  function syncAll() {
+    dlv.syncScheduled = false;
+    ensureOverlays();
+    mountHeaders();
+    mountDeliveryNote();
+    mountUnavailableBanner();
+    mountCards();
+    renderDrawer();
+    renderStatus();
+  }
+
+  function scheduleSync() {
+    if (dlv.syncScheduled) return;
+    dlv.syncScheduled = true;
+    requestAnimationFrame(syncAll);
+  }
+
+  /* ---------- Small toast (delivery notices) ---------- */
+  let dlvToastTimer = null;
+  function dlvToast(text) {
+    let el = document.getElementById("dlv-toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "dlv-toast";
+      el.className = "dlv-toast";
+      el.setAttribute("role", "status");
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(dlvToastTimer);
+    dlvToastTimer = setTimeout(() => {
+      el.hidden = true;
+    }, 2400);
+  }
+
+  function detailQtyValue() {
+    const c = document.querySelector(".add__item__counter");
+    const n = Math.floor(Number(c ? c.textContent : 1) || 1);
+    return Math.max(1, n);
+  }
+
+  /* ---------- Actions ---------- */
+  function setMode(nextMode) {
+    if (nextMode !== "delivery" && nextMode !== "dinein") return;
+    dlv.mode = nextMode;
+    saveMode();
+    if (nextMode === "dinein") {
+      dlv.drawerOpen = false;
+    }
+    syncAll();
+  }
+
+  function changeQty(dishId, delta) {
+    const dish = dlv.dishesById.get(dishId);
+    if (!dish || isAlcoholicDish(dish)) return;
+    const next = (Number(dlv.cart[dishId]) || 0) + delta;
+    if (next <= 0) delete dlv.cart[dishId];
+    else dlv.cart[dishId] = next;
+    saveCart();
+    syncAll();
+  }
+
+  async function submitOrder() {
+    if (DELIVERY_ORDERING_PAUSED) {
+      dlvToast(t("serviceUnavailable"));
+      return;
+    }
+    const stats = cartStats();
+    if (stats.count === 0) return;
+    const payload = {
+      items: stats.items.map((x) => ({
+        id: x.id,
+        name: localizedDishName(x.dish),
+        photo: x.dish.photo || "",
+        qty: x.qty,
+        price: x.price,
+        lineTotal: x.lineTotal,
+      })),
+      count: stats.count,
+      subtotal: stats.subtotal,
+      fee: stats.fee,
+      total: stats.total,
+      cutlery: dlv.draft.cutlery,
+      comment: dlv.draft.comment,
+      deliveryType: dlv.draft.deliveryType,
+      address: dlv.draft.address,
+      paymentMethod: dlv.draft.paymentMethod,
+    };
+    try {
+      const created = await apiAdapter.createOrder(payload);
+      const pay = await apiAdapter.initiatePayment({
+        orderId: created.orderId,
+        amount: payload.total,
+        items: payload.items,
+        method: payload.paymentMethod,
+      });
+      if (pay && pay.paymentUrl) {
+        location.href = pay.paymentUrl;
+        return;
+      }
+      dlv.lastOrder = Object.assign({}, payload, created);
+      saveLastOrder();
+      dlv.cart = {};
+      saveCart();
+      dlv.drawerOpen = false;
+      dlv.statusOpen = true;
+      dlv.mapOpen = window.innerWidth <= 767;
+      syncAll();
+    } catch (err) {
+      console.error("[dubrovsky-delivery] submit failed:", err);
+    }
+  }
+
+  /* ---------- Global Event Delegation ---------- */
+  document.addEventListener(
+    "click",
+    (e) => {
+      const modeBtn = e.target.closest("[data-dlv-mode]");
+      if (modeBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        setMode(modeBtn.dataset.dlvMode);
+        return;
+      }
+
+      const openChk = e.target.closest("[data-dlv-open-checkout]");
+      if (openChk) {
+        e.preventDefault();
+        e.stopPropagation();
+        dlv.mode = "delivery";
+        saveMode();
+        dlv.statusOpen = false;
+        dlv.drawerOpen = true;
+        refreshEstimate().then(syncAll);
+        syncAll();
+        return;
+      }
+
+      // Intercept sidebar / mobile-bar "заказ" click in delivery mode
+      const orderLink = e.target.closest("#cart-link, #cart-link-bar");
+      if (orderLink && dlv.mode === "delivery") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        dlv.statusOpen = false;
+        dlv.drawerOpen = true;
+        syncAll();
+        return;
+      }
+
+      const closeChk = e.target.closest("[data-dlv-close-checkout]");
+      if (closeChk) {
+        e.preventDefault();
+        dlv.drawerOpen = false;
+        syncAll();
+        return;
+      }
+
+      const closeStatus = e.target.closest("[data-dlv-close-status]");
+      if (closeStatus) {
+        e.preventDefault();
+        dlv.statusOpen = false;
+        syncAll();
+        return;
+      }
+
+      // Dish detail page: "Добавить в заказ" adds the chosen quantity to the delivery cart
+      const detailAdd = e.target.closest("[data-add-qty]");
+      if (detailAdd && dlv.mode === "delivery") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const id = detailAdd.dataset.addQty;
+        const dish = dlv.dishesById.get(id);
+        if (dish && isAlcoholicDish(dish)) {
+          dlvToast(t("alcoholDineinOnly"));
+          return;
+        }
+        const qty = detailQtyValue();
+        changeQty(id, qty);
+        dlvToast(t("addedToDelivery")(qty));
+        return;
+      }
+
+      // Pairing "+" buttons (dish detail, search) in delivery mode -> delivery cart
+      const menuAdd = e.target.closest("[data-add]");
+      if (menuAdd && dlv.mode === "delivery" && !menuAdd.closest(".category__item--new")) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const id = menuAdd.dataset.add;
+        const dish = dlv.dishesById.get(id);
+        if (!dish || isAlcoholicDish(dish)) {
+          dlvToast(t("alcoholDineinOnly"));
+          return;
+        }
+        changeQty(id, 1);
+        return;
+      }
+
+      const addBtn = e.target.closest("[data-dlv-add]");
+      if (addBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        changeQty(addBtn.dataset.dlvAdd, 1);
+        return;
+      }
+
+      const incBtn = e.target.closest("[data-dlv-inc]");
+      if (incBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        changeQty(incBtn.dataset.dlvInc, 1);
+        return;
+      }
+
+      const decBtn = e.target.closest("[data-dlv-dec]");
+      if (decBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        changeQty(decBtn.dataset.dlvDec, -1);
+        return;
+      }
+
+      const cutBtn = e.target.closest("[data-dlv-cutlery]");
+      if (cutBtn) {
+        e.preventDefault();
+        const delta = Number(cutBtn.dataset.dlvCutlery) || 0;
+        dlv.draft.cutlery = Math.max(0, Math.min(20, (Number(dlv.draft.cutlery) || 0) + delta));
+        saveDraft();
+        renderDrawer();
+        return;
+      }
+
+      const typeBtn = e.target.closest("[data-dlv-type]");
+      if (typeBtn) {
+        e.preventDefault();
+        dlv.draft.deliveryType = typeBtn.dataset.dlvType === "pickup" ? "pickup" : "courier";
+        saveDraft();
+        refreshEstimate().then(renderDrawer);
+        renderDrawer();
+        return;
+      }
+
+      const payBtn = e.target.closest("[data-dlv-pay]");
+      if (payBtn) {
+        e.preventDefault();
+        dlv.draft.paymentMethod = payBtn.dataset.dlvPay === "yandex_card_sbp" ? "yandex_card_sbp" : "yandex_pay";
+        saveDraft();
+        renderDrawer();
+        return;
+      }
+
+      const submitBtn = e.target.closest("[data-dlv-submit]");
+      if (submitBtn) {
+        e.preventDefault();
+        submitOrder();
+        return;
+      }
+
+      const mapBtn = e.target.closest("[data-dlv-toggle-map]");
+      if (mapBtn) {
+        e.preventDefault();
+        dlv.mapOpen = !dlv.mapOpen;
+        renderStatus();
+        return;
+      }
+
+      // Language switch button clicked -> resync delivery strings after menu.js swaps
+      if (e.target.closest("[data-lang]")) {
+        setTimeout(scheduleSync, 120);
+        setTimeout(scheduleSync, 420);
+      }
+    },
+    true
+  );
+
+  let addrTimer = null;
+  document.addEventListener("input", (e) => {
+    const field = e.target.dataset?.dlvField;
+    if (!field) return;
+    dlv.draft[field] = e.target.value;
+    saveDraft();
+    if (field === "address") {
+      clearTimeout(addrTimer);
+      addrTimer = setTimeout(() => {
+        refreshEstimate().then(() => {
+          const priceEl = document.querySelector(".dlv-calc__price");
+          const textEl = document.querySelector(".dlv-calc__text");
+          if (priceEl) priceEl.textContent = formatRub(dlv.estimate.fee);
+          if (textEl) {
+            textEl.textContent =
+              t("expressCourier") + " · ~" + dlv.estimate.etaMin + "–" + dlv.estimate.etaMax + " " + t("minShort");
+          }
+          const submitEl = document.querySelector("[data-dlv-submit]");
+          if (submitEl) {
+            const valid = String(dlv.draft.address || "").trim().length >= 4;
+            submitEl.disabled = !valid;
+          }
+        });
+      }, 280);
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (dlv.drawerOpen || dlv.statusOpen) {
+        dlv.drawerOpen = false;
+        dlv.statusOpen = false;
+        syncAll();
+      }
+    }
+  });
+
+  /* ---------- Observe #app for SPA Re-renders ---------- */
+  function startObserver() {
+    const app = document.getElementById("app");
+    if (!app) return;
+    const obs = new MutationObserver(() => {
+      scheduleSync();
+    });
+    obs.observe(app, { childList: true, subtree: false });
+  }
+
+  /* ---------- Public Controller ---------- */
+  window.DUBROVSKY_DELIVERY = {
+    setMode,
+    addItem: (id, qty = 1) => changeQty(id, qty),
+    setCart: (map) => {
+      dlv.cart = Object.assign({}, map);
+      saveCart();
+      syncAll();
+    },
+    openCheckout: () => {
+      dlv.mode = "delivery";
+      saveMode();
+      dlv.statusOpen = false;
+      dlv.drawerOpen = true;
+      syncAll();
+    },
+    closeCheckout: () => {
+      dlv.drawerOpen = false;
+      syncAll();
+    },
+    submitOrder,
+    openStatus: (withMap = false) => {
+      dlv.drawerOpen = false;
+      dlv.statusOpen = true;
+      dlv.mapOpen = Boolean(withMap);
+      syncAll();
+    },
+    setAddress: (addr) => {
+      dlv.draft.address = String(addr || "");
+      saveDraft();
+      refreshEstimate().then(syncAll);
+      syncAll();
+    },
+    setLastOrder: (order) => {
+      if (!order) return;
+      dlv.lastOrder = order;
+      saveLastOrder();
+    },
+    getLastOrder: () => (dlv.lastOrder ? JSON.parse(JSON.stringify(dlv.lastOrder)) : null),
+    refresh: () => syncAll(),
+    getState: () => ({
+      mode: dlv.mode,
+      cart: Object.assign({}, dlv.cart),
+      draft: Object.assign({}, dlv.draft),
+      stats: cartStats(),
+    }),
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      startObserver();
+      loadMenuData();
+    });
+  } else {
+    startObserver();
+    loadMenuData();
+  }
+})();
