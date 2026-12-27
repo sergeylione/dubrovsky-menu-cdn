@@ -1190,3 +1190,37 @@
   filter: brightness(0) saturate(100%) invert(72%) sepia(46%) saturate(640%) hue-rotate(6deg) brightness(0.96)
     drop-shadow(0 0 10px rgba(198, 164, 67, 0.55)) drop-shadow(0 0 22px rgba(198, 164, 67, 0.35));
 }
+
+/* ---------- CA-33: real Yandex ID account ---------- */
+.dlv-account__avatar--photo,
+.acc-profile-avatar--photo {
+  overflow: hidden;
+  padding: 0;
+  background: transparent;
+}
+.dlv-account__avatar--photo img,
+.acc-profile-avatar--photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 999px;
+}
+.acc-signin .acc-yandex-btn {
+  margin-top: 6px;
+}
+.acc-signin__note,
+.acc-signin__pending {
+  margin: 14px 0 0;
+  font-family: "PT Serif", Ptserif, serif;
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.4;
+  color: rgba(241, 233, 218, 0.62);
+}
+.acc-signin__pending {
+  color: #C6A443;
+}
+.acc-card--dinein .acc-actions {
+  margin-top: 16px;
+}

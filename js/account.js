@@ -1,16 +1,27 @@
 /* ==========================================================================
    Dubrovsky QR-Menu — Guest Personal Account (account.js)
    Adds «Личный кабинет» on top of the approved delivery & cart layer.
-   Sign-in: Yandex ID (ready for Yandex ID OAuth) or phone (demo SMS code).
+   Sign-in: real Yandex ID (OAuth implicit flow). Orders, addresses and profile are
+   stored per Yandex user id, so history survives sign-out and comes back on sign-in.
    Tabs: active order / order history / delivery addresses / profile.
    State persisted in localStorage. RU / EN / CH.
    ========================================================================== */
 (function () {
   "use strict";
 
-  const STORAGE_ACC = "dub-guest-account";
+  const STORAGE_SESSION = "dub-guest-session";
+  const STORAGE_USER_PREFIX = "dub-guest-user:";
+  const STORAGE_PENDING_DINEIN = "dub-guest-pending-dinein";
+  const STORAGE_DINEIN_SEQ = "dub-guest-dinein-seq";
+  const STORAGE_LEGACY = "dub-guest-account";
   const STORAGE_LAST_ORDER = "dub-delivery-last-order";
-  const DEMO_CODE = "1234";
+  const YANDEX_CLIENT_ID = "d66c590d76eb41778abe185f8f6ae2c0";
+  const YANDEX_AUTHORIZE = "https://oauth.yandex.ru/authorize";
+  const YANDEX_INFO = "https://login.yandex.ru/info?format=json";
+  const SS_TOKEN = "dub-yandex-oauth";
+  const SS_ERROR = "dub-yandex-oauth-error";
+  const SS_RETURN = "dub-yandex-return-hash";
+  const SS_OPEN = "dub-yandex-open-account";
 
   const USER_ICON =
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>';
@@ -34,11 +45,9 @@
       getCode: "получить код",
       codeLabel: "код из SMS",
       codeSent: (p) => "Код отправлен на " + p,
-      demoHint: "Демо-режим: введите код " + DEMO_CODE,
       confirm: "войти",
       changePhone: "изменить номер",
       badPhone: "Введите номер телефона полностью",
-      badCode: "Неверный код. Демо-код: " + DEMO_CODE,
       b1t: "Статус заказа",
       b1: "Следите за доставкой и курьером",
       b2t: "История",
@@ -67,7 +76,6 @@
       stepPicked: "выдан",
       eta: "ожидаемое время",
       courierInfo: "курьер",
-      courierName: "Алексей",
       courierSub: "Яндекс Доставка · экспресс",
       pickupInfo: "пункт выдачи",
       pickupPoint: "Рестобар «Дубровский», ул. Северная, 85",
@@ -116,9 +124,17 @@
       yandexNotLinked: "Яндекс ID не привязан",
       linkYandex: "привязать Яндекс ID",
       logout: "выйти",
-      signedViaPhone: "вход по номеру телефона",
       signedViaYandex: "вход через Яндекс ID",
       minShort: "мин",
+      dinein: "в зале",
+      savedPill: "сохранён",
+      authLoading: "Входим через Яндекс ID…",
+      authError: "Не удалось войти через Яндекс ID. Попробуйте ещё раз.",
+      signinNote: "Вход через Яндекс ID работает и в зале, и в доставке. Заказы сохраняются в вашей истории.",
+      pendingNote: "Войдите через Яндекс ID — собранный в зале заказ сохранится в вашей истории.",
+      dineinSaved: (id) => "Заказ " + id + " сохранён в истории",
+      repeatedDinein: "Заказ добавлен в заказ за столом",
+      tableOrder: "заказ за столом",
     },
     en: {
       account: "account",
@@ -136,11 +152,9 @@
       getCode: "get code",
       codeLabel: "SMS code",
       codeSent: (p) => "Code sent to " + p,
-      demoHint: "Demo mode: enter code " + DEMO_CODE,
       confirm: "sign in",
       changePhone: "change number",
       badPhone: "Please enter the full phone number",
-      badCode: "Wrong code. Demo code: " + DEMO_CODE,
       b1t: "Order status",
       b1: "Follow your delivery and courier",
       b2t: "History",
@@ -169,7 +183,6 @@
       stepPicked: "picked up",
       eta: "estimated time",
       courierInfo: "courier",
-      courierName: "Alexey",
       courierSub: "Yandex Delivery · express",
       pickupInfo: "pickup point",
       pickupPoint: "Restobar Dubrovsky, Severnaya St, 85",
@@ -218,9 +231,17 @@
       yandexNotLinked: "Yandex ID not linked",
       linkYandex: "link Yandex ID",
       logout: "sign out",
-      signedViaPhone: "signed in by phone",
       signedViaYandex: "signed in with Yandex ID",
       minShort: "min",
+      dinein: "dine-in",
+      savedPill: "saved",
+      authLoading: "Signing in with Yandex ID…",
+      authError: "Could not sign in with Yandex ID. Please try again.",
+      signinNote: "Yandex ID sign-in works both dine-in and for delivery. Your orders are kept in your history.",
+      pendingNote: "Sign in with Yandex ID and the order you put together in the restaurant will be saved to your history.",
+      dineinSaved: (id) => "Order " + id + " saved to history",
+      repeatedDinein: "Order added to your table order",
+      tableOrder: "table order",
     },
     ch: {
       account: "账户",
@@ -238,11 +259,9 @@
       getCode: "获取验证码",
       codeLabel: "短信验证码",
       codeSent: (p) => "验证码已发送至 " + p,
-      demoHint: "演示模式：请输入验证码 " + DEMO_CODE,
       confirm: "登录",
       changePhone: "更改号码",
       badPhone: "请输入完整的手机号码",
-      badCode: "验证码错误。演示验证码：" + DEMO_CODE,
       b1t: "订单状态",
       b1: "实时查看配送与骑手位置",
       b2t: "订单记录",
@@ -271,7 +290,6 @@
       stepPicked: "已取餐",
       eta: "预计时间",
       courierInfo: "骑手",
-      courierName: "Alexey",
       courierSub: "Yandex 配送 · 极速",
       pickupInfo: "自取地址",
       pickupPoint: "Dubrovsky 餐厅, Severnaya St, 85",
@@ -320,9 +338,17 @@
       yandexNotLinked: "未绑定 Yandex ID",
       linkYandex: "绑定 Yandex ID",
       logout: "退出登录",
-      signedViaPhone: "手机号登录",
       signedViaYandex: "通过 Yandex ID 登录",
       minShort: "分钟",
+      dinein: "堂食",
+      savedPill: "已保存",
+      authLoading: "正在通过 Yandex ID 登录…",
+      authError: "无法通过 Yandex ID 登录，请重试。",
+      signinNote: "堂食和外卖均可使用 Yandex ID 登录，订单会保存在您的订单记录中。",
+      pendingNote: "请使用 Yandex ID 登录，您在餐厅点的订单将保存到订单记录中。",
+      dineinSaved: (id) => "订单 " + id + " 已保存到订单记录",
+      repeatedDinein: "订单已加入堂食订单",
+      tableOrder: "堂食订单",
     },
   };
 
@@ -397,9 +423,17 @@
   }
 
   function displayPersonName(name) {
-    // Demo guest name stays Latin in EN/CH versions
-    if (currentLang() !== "ru" && name === "Анна") return "Anna";
+    // Real guest names (incl. from Yandex ID) are shown as returned, on RU / EN / CH.
     return name;
+  }
+
+  function isDineIn(o) {
+    return Boolean(o) && (o.deliveryType === "dinein" || o.channel === "dinein");
+  }
+
+  function orderKindLabel(o) {
+    if (isDineIn(o)) return t("dinein");
+    return o.deliveryType !== "pickup" ? t("courier") : t("pickup");
   }
 
   function uid(prefix) {
@@ -460,94 +494,111 @@
     return Array.isArray(dish.price) ? Number(dish.price[0]) || 0 : Number(dish.price) || 0;
   }
 
-  /* ---------- Account state ---------- */
-  function demoOrders() {
-    const now = Date.now();
-    const mk = (orderId, daysAgo, hour, minute, ids, type, address, status) => {
-      const d = new Date(now - daysAgo * 86400000);
-      d.setHours(hour, minute, 0, 0);
-      const items = ids.map(([id, qty]) => {
-        const price = dishPrice(id);
-        return { id, name: dishName(id), photo: dishPhoto(id), qty, price, lineTotal: price * qty };
-      });
-      const count = items.reduce((s, x) => s + x.qty, 0);
-      const subtotal = items.reduce((s, x) => s + x.lineTotal, 0);
-      const fee = type === "courier" ? 290 : 0;
-      return {
-        orderId,
-        createdAt: d.toISOString(),
-        items,
-        count,
-        subtotal,
-        fee,
-        total: subtotal + fee,
-        deliveryType: type,
-        address,
-        paymentMethod: "yandex_pay",
-        etaMin: type === "courier" ? 35 : 25,
-        etaMax: type === "courier" ? 45 : 30,
-        status: status || "delivered",
-        demo: true,
-      };
-    };
+  /* ---------- Account state (per Yandex user) ---------- */
+  function defaultUserData() {
     return {
-      active: mk("Д-1087", 0, new Date(now).getHours(), new Date(now).getMinutes(), [
-        ["котлета-по-киевски", 1],
-        ["оливье-с-крабом", 1],
-        ["лосось-гриль-с-зелеными-овощами", 1],
-      ], "courier", "ул. Ленина, 139, кв. 24", "active"),
-      history: [
-        mk("Д-1062", 3, 19, 40, [["царский-борщ-с-водкой", 1], ["феттучине-с-курицей-и-грибами", 1], ["наполеон", 2]], "courier", "ул. Ленина, 139, кв. 24"),
-        mk("Д-1041", 8, 13, 15, [["цезарь-с-курицей", 1], ["жареный-бри-с-джемом-из-облепихи-и-кедровым-орехом", 1], ["bar-149", 2]], "pickup", ""),
-        mk("Д-1018", 15, 20, 5, [["салат-из-морского-гребешка-с-апельсином-и-вялеными-томатами", 1], ["томленые-свиные-ребра-в-глазури-из-темного-пива-и-меда", 1], ["bar-127", 1]], "courier", "ул. 50 лет Октября, 15, кв. 8"),
-      ],
-    };
-  }
-
-  function defaultState() {
-    return {
-      loggedIn: false,
-      method: null,
-      yandexLinked: false,
-      profile: { name: "", phone: "", email: "" },
+      profile: { name: "", phone: "", email: "", avatar: "" },
       addresses: [],
       orders: [],
       activeOrder: null,
-      tab: "active",
-      seeded: false,
       seenLastOrderId: null,
     };
   }
 
-  let acc = loadState();
+  function defaultState() {
+    return Object.assign(
+      {
+        loggedIn: false,
+        method: null,
+        yandexLinked: false,
+        userId: null,
+        token: null,
+        expiresAt: 0,
+        tab: "active",
+      },
+      defaultUserData()
+    );
+  }
+
+  function readJson(key) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || "null");
+      return raw && typeof raw === "object" ? raw : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeJson(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+  }
+
+  function userKey(id) {
+    return STORAGE_USER_PREFIX + String(id);
+  }
+
+  function loadUserData(id) {
+    const raw = readJson(userKey(id));
+    const data = Object.assign(defaultUserData(), raw || {});
+    data.profile = Object.assign({ name: "", phone: "", email: "", avatar: "" }, data.profile || {});
+    if (!Array.isArray(data.addresses)) data.addresses = [];
+    if (!Array.isArray(data.orders)) data.orders = [];
+    // Never show legacy demo records
+    data.orders = data.orders.filter((o) => o && !o.demo);
+    if (data.activeOrder && data.activeOrder.demo) data.activeOrder = null;
+    return data;
+  }
+
+  function saveUserData(id, data) {
+    if (!id) return;
+    writeJson(userKey(id), {
+      profile: data.profile,
+      addresses: data.addresses,
+      orders: data.orders,
+      activeOrder: data.activeOrder,
+      seenLastOrderId: data.seenLastOrderId,
+    });
+  }
 
   function loadState() {
+    // Drop the old demo account ("Анна", Д-1087 …) entirely.
     try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_ACC) || "null");
-      if (raw && typeof raw === "object") return Object.assign(defaultState(), raw);
+      localStorage.removeItem(STORAGE_LEGACY);
     } catch {}
-    return defaultState();
+    const st = defaultState();
+    const sess = readJson(STORAGE_SESSION);
+    if (sess && sess.loggedIn && sess.userId && sess.token && (!sess.expiresAt || sess.expiresAt > Date.now())) {
+      st.loggedIn = true;
+      st.method = "yandex";
+      st.yandexLinked = true;
+      st.userId = String(sess.userId);
+      st.token = sess.token;
+      st.expiresAt = Number(sess.expiresAt) || 0;
+      st.tab = sess.tab || "active";
+      Object.assign(st, loadUserData(st.userId));
+    }
+    return st;
   }
+
+  let acc = loadState();
 
   function saveState() {
-    try {
-      localStorage.setItem(STORAGE_ACC, JSON.stringify(acc));
-    } catch {}
-  }
-
-  function seedDemoIfNeeded() {
-    if (acc.seeded || !menu.loaded) return;
-    const demo = demoOrders();
-    // Fix demo active order time: started 12 minutes ago
-    demo.active.createdAt = new Date(Date.now() - 12 * 60000).toISOString();
-    acc.activeOrder = demo.active;
-    acc.orders = demo.history;
-    acc.addresses = [
-      { id: "addr-home", label: "home", street: "ул. Ленина, 139", flat: "кв. 24", note: "", isDefault: true },
-      { id: "addr-work", label: "work", street: "ул. 50 лет Октября, 15", flat: "оф. 8", note: "", isDefault: false },
-    ];
-    acc.seeded = true;
-    saveState();
+    if (acc.loggedIn && acc.userId) {
+      writeJson(STORAGE_SESSION, {
+        loggedIn: true,
+        userId: acc.userId,
+        token: acc.token,
+        expiresAt: acc.expiresAt,
+        tab: acc.tab,
+      });
+      saveUserData(acc.userId, acc);
+    } else {
+      try {
+        localStorage.removeItem(STORAGE_SESSION);
+      } catch {}
+    }
   }
 
   function addrLabelText(a) {
@@ -567,7 +618,8 @@
   /* ---------- UI state ---------- */
   const ui = {
     open: false,
-    phoneStep: "phone", // phone | code
+    authBusy: false,
+    authError: "",
     phone: "",
     error: "",
     addrForm: null, // null | { id?, label, street, flat, note, isDefault }
@@ -587,6 +639,7 @@
   function syncPlacedOrders() {
     const last = readLastOrder();
     if (!last || !last.orderId) return false;
+    if (!acc.loggedIn || !acc.userId) return false;
     if (acc.seenLastOrderId === last.orderId) return false;
     const known =
       (acc.activeOrder && acc.activeOrder.orderId === last.orderId) ||
@@ -621,7 +674,8 @@
 
   function historyOrders() {
     const list = acc.orders.slice();
-    if (acc.activeOrder && isCompleted(acc.activeOrder)) list.unshift(Object.assign({}, acc.activeOrder, { status: "delivered" }));
+    if (acc.activeOrder && isDineIn(acc.activeOrder)) list.unshift(Object.assign({}, acc.activeOrder));
+    else if (acc.activeOrder && isCompleted(acc.activeOrder)) list.unshift(Object.assign({}, acc.activeOrder, { status: "delivered" }));
     const seen = new Set();
     return list
       .filter((o) => {
@@ -646,10 +700,16 @@
   window.DUBROVSKY_ACCOUNT_BUTTON = function () {
     const logged = acc.loggedIn;
     const initial = logged && acc.profile.name ? esc(latinInitial(acc.profile.name)) : "";
+    const avatar = logged && acc.profile.avatar ? acc.profile.avatar : "";
     const hasActive = logged && Boolean(activeOrder());
+    const face = avatar
+      ? '<span class="dlv-account__avatar dlv-account__avatar--photo"><img src="' + esc(avatar) + '" alt="" referrerpolicy="no-referrer"></span>'
+      : initial
+        ? '<span class="dlv-account__avatar">' + initial + "</span>"
+        : USER_ICON;
     return (
-      '<button type="button" class="dlv-account' + (hasActive ? " is--active-order" : "") + '" data-acc-open aria-label="' + esc(t("accountAria")) + '" title="' + esc(t("accountAria")) + '">' +
-      (initial ? '<span class="dlv-account__avatar">' + initial + "</span>" : USER_ICON) +
+      '<button type="button" class="dlv-account' + (logged ? " is--logged" : "") + (hasActive ? " is--active-order" : "") + '" data-acc-open aria-label="' + esc(t("accountAria")) + '" title="' + esc(t("accountAria")) + '">' +
+      face +
       '<span class="dlv-account__label">' + esc(t("account")) + "</span>" +
       "</button>"
     );
@@ -695,29 +755,14 @@
   }
 
   function renderSignin() {
-    const phoneBlock =
-      ui.phoneStep === "phone"
-        ? '<div class="acc-field">' +
-          '<label class="acc-label" for="acc-phone">' + esc(t("phoneLabel")) + "</label>" +
-          '<input id="acc-phone" class="acc-input" type="tel" inputmode="tel" autocomplete="tel" data-acc-phone value="' + esc(ui.phone) + '" placeholder="' + esc(t("phonePlaceholder")) + '">' +
-          "</div>" +
-          (ui.error ? '<p class="acc-error">' + esc(ui.error) + "</p>" : "") +
-          '<button type="button" class="acc-btn" data-acc-get-code>' + esc(t("getCode")) + "</button>"
-        : '<div class="acc-row-between"><span class="acc-muted">' + esc(t("codeSent")(ui.phone)) + '</span><button type="button" class="acc-link" data-acc-change-phone>' + esc(t("changePhone")) + "</button></div>" +
-          '<div class="acc-field">' +
-          '<label class="acc-label" for="acc-code">' + esc(t("codeLabel")) + "</label>" +
-          '<input id="acc-code" class="acc-input acc-input--code" type="text" inputmode="numeric" maxlength="4" autocomplete="one-time-code" data-acc-code placeholder="••••">' +
-          "</div>" +
-          (ui.error ? '<p class="acc-error">' + esc(ui.error) + "</p>" : "") +
-          '<button type="button" class="acc-btn" data-acc-confirm-code>' + esc(t("confirm")) + "</button>" +
-          '<p class="acc-demo-hint">' + esc(t("demoHint")) + "</p>";
-
+    const pending = readPendingDineIn().length > 0;
     return (
       '<div class="acc-signin">' +
       '<p class="acc-signin__lead">' + esc(t("signinLead")) + "</p>" +
-      '<button type="button" class="acc-yandex-btn" data-acc-yandex data-acc-oauth="yandex-id"><span class="acc-ya__mark">Я</span><span>' + esc(t("yandexBtn")) + "</span></button>" +
-      '<div class="acc-or"><span>' + esc(t("or")) + "</span></div>" +
-      '<div class="acc-phone-box">' + phoneBlock + "</div>" +
+      (pending ? '<p class="acc-signin__pending">' + esc(t("pendingNote")) + "</p>" : "") +
+      (ui.authError ? '<p class="acc-error">' + esc(ui.authError) + "</p>" : "") +
+      '<button type="button" class="acc-yandex-btn" data-acc-yandex data-acc-oauth="yandex-id"' + (ui.authBusy ? " disabled" : "") + '><span class="acc-ya__mark">Я</span><span>' + esc(ui.authBusy ? t("authLoading") : t("yandexBtn")) + "</span></button>" +
+      '<p class="acc-signin__note">' + esc(t("signinNote")) + "</p>" +
       '<div class="acc-benefits">' +
       "<div class=\"acc-benefit\"><b>" + esc(t("b1t")) + "</b>" + esc(t("b1")) + "</div>" +
       "<div class=\"acc-benefit\"><b>" + esc(t("b2t")) + "</b>" + esc(t("b2")) + "</div>" +
@@ -747,7 +792,29 @@
     );
   }
 
+  function dineInActiveCardHtml(o) {
+    return (
+      '<div class="acc-card acc-card--active acc-card--dinein" data-acc-active-order="' + esc(o.orderId) + '">' +
+      '<div class="acc-card__top">' +
+      "<div>" +
+      '<div class="acc-order-id">' + esc(t("orderNum")) + esc(o.orderId) + "</div>" +
+      '<div class="acc-order-date">' + esc(formatDate(o.createdAt)) + " · " + esc(t("dinein")) + " · " + esc(t("tableOrder")) + "</div>" +
+      "</div>" +
+      '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">' +
+      '<div class="acc-order-total">' + esc(formatRub(o.total)) + "</div>" +
+      '<span class="acc-pill acc-pill--muted">' + esc(t("savedPill")) + "</span>" +
+      "</div>" +
+      "</div>" +
+      itemsHtml(o) +
+      '<div class="acc-actions">' +
+      '<button type="button" class="acc-btn acc-btn--ghost" data-acc-repeat="' + esc(o.orderId) + '">' + esc(t("repeat")) + "</button>" +
+      "</div>" +
+      "</div>"
+    );
+  }
+
   function activeCardHtml(o) {
+    if (isDineIn(o)) return dineInActiveCardHtml(o);
     const isCourier = o.deliveryType !== "pickup";
     const stage = orderStage(o);
     const created = new Date(o.createdAt || Date.now());
@@ -772,8 +839,7 @@
     const etaEnd = new Date(created.getTime() + (Number(o.etaMax) || 45) * 60000);
     const courierBlock = isCourier
       ? '<div><span class="acc-label">' + esc(t("courierInfo")) + "</span>" +
-        '<div class="acc-courier"><span class="acc-courier__avatar">' + esc(t("courierName").charAt(0)) + "</span>" +
-        '<div><div class="acc-courier__name">' + esc(t("courierName")) + '</div><div class="acc-courier__sub"><span class="acc-ya"><span class="acc-ya__mark" style="width:16px;height:16px;font-size:10px">Я</span>' + esc(t("courierSub")) + "</span></div></div></div></div>"
+        '<div class="acc-courier"><div class="acc-courier__sub"><span class="acc-ya"><span class="acc-ya__mark" style="width:16px;height:16px;font-size:10px">Я</span>' + esc(t("courierSub")) + "</span></div></div></div>"
       : '<div><span class="acc-label">' + esc(t("pickupInfo")) + '</span><div class="acc-meta-val">' + esc(t("pickupPoint")) + "</div></div>";
 
     return (
@@ -801,19 +867,21 @@
   }
 
   function historyCardHtml(o) {
-    const isCourier = o.deliveryType !== "pickup";
+    const dinein = isDineIn(o);
+    const isCourier = !dinein && o.deliveryType !== "pickup";
     const names = (o.items || []).map((it) => dishName(it.id, it.name) + (it.qty > 1 ? " × " + it.qty : "")).join(" · ");
-    const where = isCourier ? t("city") + (o.address ? ", " + o.address : "") : t("pickupPoint");
+    const where = dinein ? t("pickupPoint") : isCourier ? t("city") + (o.address ? ", " + o.address : "") : t("pickupPoint");
+    const pill = dinein ? t("savedPill") : isCourier ? t("delivered") : t("pickedUp");
     return (
       '<div class="acc-card" data-acc-history-order="' + esc(o.orderId) + '">' +
       '<div class="acc-card__top">' +
       "<div>" +
       '<div class="acc-order-id">' + esc(t("orderNum")) + esc(o.orderId) + "</div>" +
-      '<div class="acc-order-date">' + esc(formatDate(o.createdAt)) + " · " + esc(isCourier ? t("courier") : t("pickup")) + "</div>" +
+      '<div class="acc-order-date">' + esc(formatDate(o.createdAt)) + " · " + esc(orderKindLabel(o)) + "</div>" +
       "</div>" +
       '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">' +
       '<div class="acc-order-total" style="font-size:22px">' + esc(formatRub(o.total)) + "</div>" +
-      '<span class="acc-pill acc-pill--muted">' + esc(isCourier ? t("delivered") : t("pickedUp")) + "</span>" +
+      '<span class="acc-pill acc-pill--muted">' + esc(pill) + "</span>" +
       "</div>" +
       "</div>" +
       '<div class="acc-hist__items">' + esc(names) + "</div>" +
@@ -838,7 +906,7 @@
     return (
       '<section class="acc-sec">' +
       '<div class="acc-sec__head"><h3 class="acc-h">' + esc(t("activeTitle")) + "</h3>" +
-      (a ? '<span class="acc-pill">' + esc(a.deliveryType !== "pickup" ? t("courier") : t("pickup")) + "</span>" : "") +
+      (a ? '<span class="acc-pill">' + esc(orderKindLabel(a)) + "</span>" : "") +
       "</div>" +
       (a ? activeCardHtml(a) : emptyHtml(t("noActive"))) +
       "</section>" +
@@ -915,17 +983,18 @@
   function renderProfileTab() {
     const p = acc.profile;
     const initial = latinInitial(p.name || "D");
+    const avatarHtml = p.avatar
+      ? '<span class="acc-profile-avatar acc-profile-avatar--photo"><img src="' + esc(p.avatar) + '" alt="" referrerpolicy="no-referrer"></span>'
+      : '<span class="acc-profile-avatar">' + esc(initial) + "</span>";
     return (
       '<section class="acc-sec">' +
       '<div class="acc-sec__head"><h3 class="acc-h">' + esc(t("profileTitle")) + "</h3></div>" +
       '<div class="acc-profile-head">' +
-      '<span class="acc-profile-avatar">' + esc(initial) + "</span>" +
+      avatarHtml +
       "<div>" +
       '<div class="acc-profile-name">' + esc(displayPersonName(p.name) || "—") + "</div>" +
-      (acc.yandexLinked
-        ? '<span class="acc-badge"><span class="acc-ya__mark">Я</span>' + esc(t("yandexLinked")) + "</span>"
-        : '<span class="acc-badge acc-badge--off">' + esc(t("yandexNotLinked")) + "</span>") +
-      '<div class="acc-order-date">' + esc(acc.method === "yandex" ? t("signedViaYandex") : t("signedViaPhone")) + "</div>" +
+      '<span class="acc-badge"><span class="acc-ya__mark">Я</span>' + esc(t("yandexLinked")) + "</span>" +
+      '<div class="acc-order-date">' + esc(t("signedViaYandex")) + "</div>" +
       "</div>" +
       "</div>" +
       '<div class="acc-profile-form">' +
@@ -935,7 +1004,6 @@
       "</div>" +
       '<div class="acc-actions">' +
       '<button type="button" class="acc-btn" data-acc-prof-save>' + esc(t("saveProfile")) + "</button>" +
-      (!acc.yandexLinked ? '<button type="button" class="acc-btn acc-btn--ghost" data-acc-link-yandex><span class="acc-ya__mark">Я</span>' + esc(t("linkYandex")) + "</button>" : "") +
       (ui.profileSaved ? '<span class="acc-saved" style="align-self:center">' + esc(t("saved")) + "</span>" : "") +
       "</div>" +
       "</section>" +
@@ -1024,43 +1092,317 @@
     if (notify) showToast(t("defaultApplied"));
   }
 
-  function signIn(method, phone) {
-    seedDemoIfNeeded();
-    acc.loggedIn = true;
-    acc.method = method;
-    if (method === "yandex") {
-      acc.yandexLinked = true;
-      if (!acc.profile.name) acc.profile.name = "Анна";
-      if (!acc.profile.email) acc.profile.email = "anna.guest@yandex.ru";
-      if (!acc.profile.phone) acc.profile.phone = "+7 (914) 555-12-40";
-    } else {
-      if (!acc.profile.name) acc.profile.name = "Анна";
-      acc.profile.phone = phone || acc.profile.phone;
+  /* ---------- Yandex ID OAuth (implicit flow) ---------- */
+  function ssGet(k) {
+    try {
+      return sessionStorage.getItem(k);
+    } catch {
+      return null;
     }
-    acc.tab = "active";
-    ui.phoneStep = "phone";
-    ui.error = "";
+  }
+  function ssSet(k, v) {
+    try {
+      sessionStorage.setItem(k, v);
+    } catch {}
+  }
+  function ssDel(k) {
+    try {
+      sessionStorage.removeItem(k);
+    } catch {}
+  }
+
+  // Safety net: if the OAuth hash is still in the URL (menu.js not updated), capture it here.
+  function captureOAuthHashFallback() {
+    const h = String(location.hash || "");
+    if (!/^#(.*&)?(access_token|error)=/.test(h)) return;
+    const params = new URLSearchParams(h.slice(1));
+    const token = params.get("access_token");
+    if (token) {
+      ssSet(SS_TOKEN, JSON.stringify({ access_token: token, expires_in: Number(params.get("expires_in")) || 0, at: Date.now() }));
+    } else if (params.get("error")) {
+      ssSet(SS_ERROR, params.get("error"));
+    }
+    let back = ssGet(SS_RETURN) || "";
+    if (!/^#\//.test(back)) back = "";
+    history.replaceState(null, "", location.pathname + location.search + back);
+  }
+  captureOAuthHashFallback();
+
+  function startYandexLogin() {
+    const h = String(location.hash || "");
+    ssSet(SS_RETURN, h.startsWith("#/") ? h : "");
+    ssSet(SS_OPEN, "1");
+    const redirect = location.origin + location.pathname;
+    location.assign(
+      YANDEX_AUTHORIZE +
+        "?response_type=token&client_id=" + encodeURIComponent(YANDEX_CLIENT_ID) +
+        "&redirect_uri=" + encodeURIComponent(redirect) +
+        "&force_confirm=no"
+    );
+  }
+
+  async function fetchYandexProfile(token) {
+    // CORS on login.yandex.ru/info: Access-Control-Allow-Origin: * and Authorization is an allowed header,
+    // so the token goes in the Authorization header (not in the URL).
+    let res;
+    try {
+      res = await fetch(YANDEX_INFO, { headers: { Authorization: "OAuth " + token }, credentials: "omit" });
+    } catch (e) {
+      res = await fetch(YANDEX_INFO + "&oauth_token=" + encodeURIComponent(token), { credentials: "omit" });
+    }
+    if (!res.ok) {
+      const err = new Error("yandex info " + res.status);
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  }
+
+  function yandexName(info) {
+    const full = [info.first_name, info.last_name].filter(Boolean).join(" ").trim();
+    return String(info.real_name || full || info.display_name || info.login || "").trim();
+  }
+
+  function yandexAvatar(info) {
+    if (!info || info.is_avatar_empty || !info.default_avatar_id) return "";
+    return "https://avatars.yandex.net/get-yapic/" + encodeURIComponent(info.default_avatar_id) + "/islands-200";
+  }
+
+  function yandexPhone(info) {
+    const n = info && info.default_phone && info.default_phone.number;
+    if (!n) return "";
+    return digits(n).length === 11 ? formatPhone(n) : String(n);
+  }
+
+  function applyYandexLogin(info, token, expiresIn) {
+    const id = String(info.id || info.psuid || "");
+    if (!id) throw new Error("no yandex id");
+    const data = loadUserData(id);
+    const fresh = {
+      name: yandexName(info),
+      phone: yandexPhone(info),
+      email: String(info.default_email || (info.emails && info.emails[0]) || ""),
+      avatar: yandexAvatar(info),
+    };
+    // Keep what the guest edited in the profile; fill gaps from Yandex.
+    const prof = Object.assign({}, fresh, {});
+    for (const k of ["name", "phone", "email"]) {
+      if (data.profile && data.profile[k]) prof[k] = data.profile[k];
+    }
+    if (!prof.avatar && data.profile) prof.avatar = data.profile.avatar || "";
+    acc = Object.assign(defaultState(), data, {
+      loggedIn: true,
+      method: "yandex",
+      yandexLinked: true,
+      userId: id,
+      token,
+      expiresAt: expiresIn ? Date.now() + Number(expiresIn) * 1000 : 0,
+      profile: prof,
+      tab: "active",
+    });
+    ui.authError = "";
+    ui.authBusy = false;
+    attachPendingDineIn();
     syncPlacedOrders();
     saveState();
     if (defaultAddress()) applyDefaultAddressToCheckout(false);
+    refreshDelivery();
+  }
+
+  async function finishOAuthReturn() {
+    const err = ssGet(SS_ERROR);
+    const raw = ssGet(SS_TOKEN);
+    ssDel(SS_ERROR);
+    ssDel(SS_TOKEN);
+    const wantOpen = ssGet(SS_OPEN) === "1";
+    ssDel(SS_OPEN);
+    ssDel(SS_RETURN);
+    if (err) {
+      ui.authError = t("authError");
+      openAccount();
+      return;
+    }
+    if (!raw) return;
+    let payload = null;
+    try {
+      payload = JSON.parse(raw);
+    } catch {}
+    if (!payload || !payload.access_token) return;
+    ui.authBusy = true;
+    try {
+      const info = await fetchYandexProfile(payload.access_token);
+      applyYandexLogin(info, payload.access_token, payload.expires_in);
+      openAccount("active");
+    } catch (e) {
+      console.error("[dubrovsky-account] Yandex ID sign-in failed:", e);
+      ui.authBusy = false;
+      ui.authError = t("authError");
+      openAccount();
+    }
+    if (wantOpen) ui.open = true;
+    render();
+  }
+
+  async function refreshYandexProfile() {
+    if (!acc.loggedIn || !acc.token) return;
+    if (acc.expiresAt && acc.expiresAt < Date.now()) {
+      logout();
+      return;
+    }
+    try {
+      const info = await fetchYandexProfile(acc.token);
+      if (String(info.id) !== String(acc.userId)) return;
+      const av = yandexAvatar(info);
+      if (av !== acc.profile.avatar) {
+        acc.profile.avatar = av;
+        saveState();
+        refreshDelivery();
+        if (ui.open) render();
+      }
+    } catch (e) {
+      if (e && e.status === 401) logout();
+    }
+  }
+
+  function signIn() {
+    startYandexLogin();
+  }
+
+  function logout() {
+    // Keep this user's orders, addresses and profile under their Yandex id.
+    if (acc.loggedIn && acc.userId) saveUserData(acc.userId, acc);
+    acc = defaultState();
+    ui.addrForm = null;
+    ui.error = "";
+    ui.authError = "";
+    ui.profileSaved = false;
+    saveState();
     render();
     refreshDelivery();
   }
 
-  function logout() {
-    acc.loggedIn = false;
-    saveState();
-    ui.phoneStep = "phone";
-    ui.error = "";
-    render();
-    refreshDelivery();
+  /* ---------- Dine-in orders saved from the table order panel ---------- */
+  function readPendingDineIn() {
+    const raw = readJson(STORAGE_PENDING_DINEIN);
+    return Array.isArray(raw) ? raw : [];
+  }
+
+  function attachPendingDineIn() {
+    const pending = readPendingDineIn();
+    if (!pending.length || !acc.loggedIn) return;
+    for (const o of pending) {
+      if (!o || !o.orderId) continue;
+      if (acc.orders.some((x) => x.orderId === o.orderId)) continue;
+      if (acc.activeOrder && acc.activeOrder.orderId === o.orderId) continue;
+      placeDineInOrder(o);
+    }
+    try {
+      localStorage.removeItem(STORAGE_PENDING_DINEIN);
+    } catch {}
+  }
+
+  function placeDineInOrder(o) {
+    if (acc.activeOrder && acc.activeOrder.orderId !== o.orderId) {
+      const prev = acc.activeOrder;
+      if (!acc.orders.some((x) => x.orderId === prev.orderId)) {
+        acc.orders.unshift(isDineIn(prev) ? prev : Object.assign({}, prev, { status: "delivered" }));
+      }
+    }
+    acc.activeOrder = o;
+    if (!acc.orders.some((x) => x.orderId === o.orderId)) acc.orders.unshift(o);
+  }
+
+  function nextDineInNumber() {
+    let n = 1000;
+    try {
+      n = Number(localStorage.getItem(STORAGE_DINEIN_SEQ) || "1000") || 1000;
+    } catch {}
+    n += 1;
+    try {
+      localStorage.setItem(STORAGE_DINEIN_SEQ, String(n));
+    } catch {}
+    return "З-" + n;
+  }
+
+  function dishUnitPrice(dish) {
+    if (!dish) return 0;
+    return Array.isArray(dish.price) ? Number(dish.price[0]) || 0 : Number(dish.price) || 0;
+  }
+
+  function buildDineInOrder() {
+    let cart = {};
+    const m = window.DUBROVSKY_MENU;
+    if (m && typeof m.getDineInCart === "function") cart = m.getDineInCart() || {};
+    else cart = readJson("dub-menu-cart") || {};
+    const items = [];
+    for (const [id, q] of Object.entries(cart)) {
+      const qty = Number(q) || 0;
+      const dish = menu.byId.get(id);
+      if (!dish || qty <= 0) continue;
+      const price = dishUnitPrice(dish);
+      items.push({ id, name: dish.name, photo: dish.photo || "", qty, price, lineTotal: price * qty });
+    }
+    if (!items.length) return null;
+    const total = items.reduce((s, x) => s + x.lineTotal, 0);
+    return {
+      orderId: nextDineInNumber(),
+      createdAt: new Date().toISOString(),
+      items,
+      count: items.reduce((s, x) => s + x.qty, 0),
+      subtotal: total,
+      fee: 0,
+      total,
+      deliveryType: "dinein",
+      channel: "dinein",
+      address: "",
+      status: "saved",
+    };
+  }
+
+  function orderPanelMsg(text) {
+    const el = document.querySelector("[data-dub-save-msg]");
+    if (!el) return;
+    el.textContent = text;
+    el.hidden = !text;
+  }
+
+  function saveDineInOrder() {
+    const order = buildDineInOrder();
+    if (!order) return;
+    if (acc.loggedIn && acc.userId) {
+      placeDineInOrder(order);
+      saveState();
+      orderPanelMsg(t("dineinSaved")(order.orderId));
+      showToast(t("dineinSaved")(order.orderId));
+      refreshDelivery();
+      return;
+    }
+    const pending = readPendingDineIn();
+    pending.push(order);
+    writeJson(STORAGE_PENDING_DINEIN, pending);
+    orderPanelMsg(t("pendingNote"));
+    openAccount();
   }
 
   function repeatOrder(orderId) {
     const all = historyOrders().concat(acc.activeOrder ? [acc.activeOrder] : []);
     const o = all.find((x) => x.orderId === orderId);
     const d = window.DUBROVSKY_DELIVERY;
-    if (!o || !d) return;
+    if (!o) return;
+    if (isDineIn(o)) {
+      if (d) d.setMode("dinein");
+      const m = window.DUBROVSKY_MENU;
+      if (m && typeof m.addToDineInCart === "function") m.addToDineInCart(o.items || []);
+      else {
+        const cart = readJson("dub-menu-cart") || {};
+        for (const it of o.items || []) cart[it.id] = (Number(cart[it.id]) || 0) + (Number(it.qty) || 1);
+        writeJson("dub-menu-cart", cart);
+      }
+      closeAccount();
+      showToast(t("repeatedDinein"));
+      return;
+    }
+    if (!d) return;
     d.setMode("delivery");
     for (const it of o.items || []) {
       const dish = menu.byId.get(it.id);
@@ -1152,42 +1494,7 @@
       }
       if (e.target.closest("[data-acc-yandex]")) {
         e.preventDefault();
-        signIn("yandex");
-        return;
-      }
-      if (e.target.closest("[data-acc-get-code]")) {
-        e.preventDefault();
-        const inp = document.querySelector("[data-acc-phone]");
-        const val = inp ? inp.value : ui.phone;
-        if (digits(val).length < 11) {
-          ui.error = t("badPhone");
-          ui.phone = val;
-          render();
-          return;
-        }
-        ui.phone = formatPhone(val);
-        ui.phoneStep = "code";
-        ui.error = "";
-        render();
-        document.querySelector("[data-acc-code]")?.focus();
-        return;
-      }
-      if (e.target.closest("[data-acc-change-phone]")) {
-        e.preventDefault();
-        ui.phoneStep = "phone";
-        ui.error = "";
-        render();
-        return;
-      }
-      if (e.target.closest("[data-acc-confirm-code]")) {
-        e.preventDefault();
-        const inp = document.querySelector("[data-acc-code]");
-        if (!inp || digits(inp.value) !== DEMO_CODE) {
-          ui.error = t("badCode");
-          render();
-          return;
-        }
-        signIn("phone", ui.phone);
+        startYandexLogin();
         return;
       }
       const trackBtn = e.target.closest("[data-acc-track]");
@@ -1275,13 +1582,6 @@
         refreshDelivery();
         return;
       }
-      if (e.target.closest("[data-acc-link-yandex]")) {
-        e.preventDefault();
-        acc.yandexLinked = true;
-        saveState();
-        render();
-        return;
-      }
       if (e.target.closest("[data-acc-logout]")) {
         e.preventDefault();
         logout();
@@ -1306,14 +1606,6 @@
 
   document.addEventListener("input", (e) => {
     const el = e.target;
-    if (el.matches?.("[data-acc-phone]")) {
-      const formatted = digits(el.value) ? formatPhone(el.value) : "";
-      el.value = formatted;
-      ui.phone = formatted;
-    }
-    if (el.matches?.("[data-acc-code]")) {
-      el.value = digits(el.value).slice(0, 4);
-    }
     const af = el.dataset?.accAddrField;
     if (af && ui.addrForm) {
       ui.addrForm[af] = el.type === "checkbox" ? el.checked : el.value;
@@ -1329,15 +1621,6 @@
     if (e.key === "Escape" && ui.open) {
       closeAccount();
       return;
-    }
-    if (e.key === "Enter" && ui.open && !acc.loggedIn) {
-      if (e.target.matches?.("[data-acc-phone]")) {
-        e.preventDefault();
-        document.querySelector("[data-acc-get-code]")?.click();
-      } else if (e.target.matches?.("[data-acc-code]")) {
-        e.preventDefault();
-        document.querySelector("[data-acc-confirm-code]")?.click();
-      }
     }
     if (e.key === "Enter" && ui.open && ui.addrForm && e.target.matches?.("[data-acc-addr-field]")) {
       e.preventDefault();
@@ -1390,7 +1673,7 @@
         for (const d of sec.dishes || []) menu.byId.set(d.id, Object.assign({ section: sec.id }, d));
       }
       menu.loaded = true;
-      if (acc.loggedIn || acc.seeded) seedDemoIfNeeded();
+      if (acc.loggedIn) attachPendingDineIn();
       syncPlacedOrders();
       refreshDelivery();
       if (ui.open) render();
@@ -1401,16 +1684,9 @@
 
   function init() {
     ensureOverlay();
-    // Mark any pre-existing last order as seen so it doesn't duplicate demo data later
-    if (acc.seenLastOrderId === null) {
-      const last = readLastOrder();
-      if (last && last.orderId && !acc.seeded) {
-        acc.seenLastOrderId = last.orderId;
-        saveState();
-      }
-    }
     refreshDelivery();
     loadMenu();
+    finishOAuthReturn().then(() => refreshYandexProfile());
     const params = new URLSearchParams(location.search);
     if (params.get("account") === "1" || location.hash.includes("account")) {
       setTimeout(() => openAccount(), 600);
@@ -1424,6 +1700,9 @@
     logout,
     getState: () => JSON.parse(JSON.stringify(acc)),
     repeatOrder,
+    saveDineInOrder,
+    isLoggedIn: () => Boolean(acc.loggedIn),
+    startYandexLogin,
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

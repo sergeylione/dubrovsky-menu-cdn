@@ -830,11 +830,16 @@
   function mountDeliveryNote() {
     const infoContainer = document.querySelector(".list__info-container");
     if (!infoContainer) return;
+    // CA-33: the note lives directly under the current category title (left column),
+    // inside the title container whose bottom border is the full-width divider.
+    const titleBox = infoContainer.querySelector(".list__section-title-container") || infoContainer;
     let note = infoContainer.querySelector(".dlv-note");
     if (dlv.mode !== "delivery") {
       if (note) note.remove();
+      infoContainer.classList.remove("has--dlv-note");
       return;
     }
+    infoContainer.classList.add("has--dlv-note");
     // Check if all visible cards in current category are alcoholic
     const cardBtns = [...document.querySelectorAll(".category__item--new [data-add]")];
     const uniqueIds = new Set(cardBtns.map((b) => b.dataset.add));
@@ -849,8 +854,8 @@
     if (!note) {
       note = document.createElement("div");
       note.className = "dlv-note";
-      infoContainer.appendChild(note);
     }
+    if (note.parentElement !== titleBox) titleBox.appendChild(note);
     note.innerHTML =
       '<span class="dlv-note__tag">' + esc(t("noteTag")) + "</span>" +
       '<span>' + esc(allAlcohol ? t("noteAlcoholOnly") : t("noteText")) + "</span>";

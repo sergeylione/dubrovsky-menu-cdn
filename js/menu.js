@@ -1,3 +1,29 @@
+/* Yandex ID implicit OAuth returns to /menu#access_token=...&expires_in=... .
+   Capture it BEFORE the hash router reads location.hash, drop it from the URL and
+   restore the menu route saved before the redirect (e.g. #/kitchen). account.js then
+   picks the token up from sessionStorage. */
+(function captureYandexOAuthReturn() {
+  try {
+    const h = String(location.hash || "");
+    if (!/^#(.*&)?(access_token|error)=/.test(h)) return;
+    const params = new URLSearchParams(h.slice(1));
+    const token = params.get("access_token");
+    if (token) {
+      sessionStorage.setItem("dub-yandex-oauth", JSON.stringify({
+        access_token: token,
+        expires_in: Number(params.get("expires_in")) || 0,
+        at: Date.now(),
+      }));
+    } else if (params.get("error")) {
+      sessionStorage.setItem("dub-yandex-oauth-error", params.get("error"));
+    }
+    let back = "";
+    try { back = sessionStorage.getItem("dub-yandex-return-hash") || ""; } catch (e) {}
+    if (!/^#\//.test(back)) back = "";
+    history.replaceState(null, "", location.pathname + location.search + back);
+  } catch (e) {}
+})();
+
 /* Tilda kit runtime: one page /menu, hash routes, kit or Tilda file URLs. */
 const BASE = "/menu";
 const DUB_TILDA = window.DUB_MENU_TILDA !== false;
@@ -804,6 +830,13 @@ function searchPanel() {
     </div>`;
 }
 
+function dineInSaveLabel() {
+  const l = lang();
+  if (l === "en") return "Save to history";
+  if (l === "ch") return "保存到订单记录";
+  return "Сохранить в историю";
+}
+
 function orderPanel() {
   const rows = Object.entries(state.cart)
     .map(([id, qty]) => {
@@ -833,6 +866,7 @@ function orderPanel() {
       </div>
       <div class="dub-order__list">${rows || `<p class="dub-empty">${ui("orderEmpty")}</p>`}</div>
       ${rows ? `<p class="dub-order__total">${ui("orderTotal")} ${total.toLocaleString("ru-RU")} ₽</p>` : ""}
+      ${rows ? `<div class="dub-order__save"><button type="button" class="dub-order__save-btn" data-dub-save-dinein>${dineInSaveLabel()}</button><p class="dub-order__save-msg" data-dub-save-msg hidden></p></div>` : ""}
     </div>`;
 }
 
@@ -2347,3 +2381,31 @@ Promise.all([
     console.error(err);
     $("#app").innerHTML = `<p class="dub-empty">${ui("loadError")}</p>`;
   });
+
+
+/* Dine-in order panel: "Save to history" -> guest account (js/account.js). */
+if (!window.__dubSaveDineInBound) {
+  window.__dubSaveDineInBound = true;
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-dub-save-dinein]");
+    if (!btn) return;
+    e.preventDefault();
+    const acc = window.DUBROVSKY_ACCOUNT;
+    if (acc && typeof acc.saveDineInOrder === "function") acc.saveDineInOrder();
+  });
+}
+
+/* Public hook so the account can put a repeated dine-in order back into the table order. */
+window.DUBROVSKY_MENU = {
+  addToDineInCart(items) {
+    for (const it of items || []) {
+      if (!it || !it.id || !dishById(it.id)) continue;
+      state.cart[it.id] = Number(state.cart[it.id] || 0) + Math.max(1, Number(it.qty) || 1);
+    }
+    saveCart();
+    syncCartUi();
+  },
+  getDineInCart() {
+    return Object.assign({}, state.cart);
+  },
+};
