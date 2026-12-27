@@ -180,7 +180,8 @@
 
 /* ---------- Card Buttons & Steppers (Delivery Mode) ---------- */
 body.is--dlv-delivery .category__item--new .dub-plus,
-body.is--dlv-delivery .card__counter-container .dub-plus {
+body.is--dlv-delivery .card__counter-container .dub-plus,
+.category__item--new .dub-plus {
   display: none !important;
 }
 
@@ -2440,4 +2441,89 @@ a.dlv-courier-map-link {
   padding: 12px 0 calc(20px + env(safe-area-inset-bottom, 0px));
   margin-top: 4px;
   background: transparent;
+}
+
+/* ---------- Dine-in cart ("В зале") uses the same drawer look as the delivery checkout ---------- */
+.dub-order.dub-order--drawer {
+  padding: 0 !important;
+  background: transparent !important;
+  display: block;
+  z-index: 9990;
+}
+.dub-order--drawer .dub-order__dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 8, 7, 0.64);
+  backdrop-filter: blur(3px);
+}
+.dub-order--drawer .dub-order__sheet {
+  font-family: Munterra, sans-serif;
+}
+.dub-order--drawer .dlv-drawer__body {
+  display: flex;
+  flex-direction: column;
+}
+.dub-order--drawer .dub-order__foot {
+  margin-top: auto;
+  padding: 14px 0 calc(20px + env(safe-area-inset-bottom, 0px));
+  background: transparent;
+}
+.dub-order--drawer .dub-order__save {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 6px;
+}
+.dub-order--drawer .dub-order__save-btn {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 999px;
+  font-size: 17px;
+}
+.dub-order--drawer .dub-order__clear-btn {
+  width: 100%;
+  height: 46px;
+}
+.dub-order--drawer .dub-order__save-msg {
+  text-align: center;
+}
+body:has(#app) .dub-order.dub-order--drawer,
+.dub-qr-menu .dub-order.dub-order--drawer {
+  padding: 0 !important;
+}
+.dub-order--drawer .dlv-drawer {
+  z-index: 1;
+}
+
+.dub-order--drawer .dub-order__save-btn,
+.dub-order--drawer .dub-order__clear-btn {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Dish page: drop the "< 1 / 90 >" counter a little below the photo arch so it never touches it. */
+@media screen and (min-width: 1024px) {
+  .page-counter,
+  .page-counter.is--kitchen,
+  .page-counter.is--bar,
+  .page-counter.is--wine {
+    bottom: 0.7rem !important;
+  }
+}
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .card__center-align .page-counter,
+  .card__center-align .page-counter.is--kitchen,
+  .card__center-align .page-counter.is--bar,
+  .card__center-align .page-counter.is--wine {
+    bottom: 2px !important;
+  }
+}
+@media screen and (max-width: 767px) {
+  .page-counter,
+  .page-counter.is--kitchen,
+  .page-counter.is--bar,
+  .page-counter.is--wine {
+    top: calc(42vh + 28px) !important;
+  }
 }

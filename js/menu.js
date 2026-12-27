@@ -832,41 +832,87 @@ function searchPanel() {
 
 function dineInSaveLabel() {
   const l = lang();
-  if (l === "en") return "Save to history";
-  if (l === "ch") return "保存到订单记录";
-  return "Сохранить в историю";
+  if (l === "en") return "Show to waiter";
+  if (l === "ch") return "出示给服务员";
+  return "Показать официанту";
+}
+
+function dineInPanelText(key) {
+  const l = lang();
+  const dict = {
+    ru: { title: "Корзина", sub: "Заказ в зале — покажите его официанту", items: "Состав заказа", clear: "Очистить", empty: "Корзина пока пуста. Добавьте блюда из меню.", toMenu: "Перейти к меню" },
+    en: { title: "Cart", sub: "Dine-in order — show it to your waiter", items: "Your order", clear: "Clear", empty: "Your cart is empty. Add dishes from the menu.", toMenu: "Go to menu" },
+    ch: { title: "购物车", sub: "堂食订单 — 请向服务员出示", items: "订单内容", clear: "清空", empty: "购物车是空的，请从菜单中添加菜品。", toMenu: "返回菜单" },
+  };
+  return (dict[l] || dict.ru)[key];
+}
+
+function dineInCountLabel(n) {
+  const l = lang();
+  if (l === "en") return n === 1 ? "1 item" : `${n} items`;
+  if (l === "ch") return `${n} 份`;
+  const m10 = n % 10, m100 = n % 100;
+  const word = m10 === 1 && m100 !== 11 ? "блюдо" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? "блюда" : "блюд";
+  return `${n} ${word}`;
 }
 
 function orderPanel() {
-  const rows = Object.entries(state.cart)
+  const entries = Object.entries(state.cart).filter(([id, qty]) => dishById(id) && qty);
+  const count = entries.reduce((sum, [, qty]) => sum + Number(qty || 0), 0);
+  const rows = entries
     .map(([id, qty]) => {
       const dish = dishById(id);
-      if (!dish || !qty) return "";
-      return `<div class="dub-order__row" data-order-id="${id}">
-        <span>${dishName(dish)}</span>
-        <div class="dub-order__qty">
-          <button type="button" class="dub-order__qty-btn" data-order-qty="-1" data-order-id="${id}" aria-label="-">−</button>
-          <span>${qty}</span>
-          <button type="button" class="dub-order__qty-btn" data-order-qty="1" data-order-id="${id}" aria-label="+">+</button>
+      const photo = dish.photo ? `<img src="${dubAsset(dish.photo)}" alt="">` : "";
+      const weight = dish.weight ? `${dish.weight} ${ui("grams")}` : "";
+      const line = typeof dish.price === "number" ? dish.price * qty : 0;
+      return `<div class="dlv-row" data-order-id="${id}">
+        <div class="dlv-thumb">${photo}</div>
+        <div><div class="dlv-row__name">${dishName(dish)}</div>${weight ? `<div class="dlv-row__meta">${weight}</div>` : ""}</div>
+        <div class="dlv-stepper dlv-stepper--sm">
+          <button type="button" class="dlv-stepper__btn" data-order-qty="-1" data-order-id="${id}" aria-label="−">−</button>
+          <span class="dlv-stepper__num">${qty}</span>
+          <button type="button" class="dlv-stepper__btn" data-order-qty="1" data-order-id="${id}" aria-label="+">+</button>
         </div>
-        <span>${priceLabel(dish)}</span>
-        <button type="button" class="dub-order__remove" data-remove="${id}">${ui("remove")}</button>
+        <div class="dlv-row__price">${line.toLocaleString("ru-RU")} ₽</div>
       </div>`;
     })
     .join("");
-  const total = Object.entries(state.cart).reduce((sum, [id, qty]) => {
+  const total = entries.reduce((sum, [id, qty]) => {
     const dish = dishById(id);
     return sum + (dish && typeof dish.price === "number" ? dish.price * qty : 0);
   }, 0);
   return `
-    <div class="dub-order${state.orderOpen ? " is-open" : ""}" id="order-panel">
-      <div class="dub-order__bar">
-        <h2 class="dub-order__title">${ui("order")}</h2>
-        <button type="button" class="dub-order__close" id="order-close">${ui("close")}</button>
-      </div>
-      <div class="dub-order__list">${rows || `<p class="dub-empty">${ui("orderEmpty")}</p>`}</div>
-      ${rows ? `<p class="dub-order__total">${ui("orderTotal")} ${total.toLocaleString("ru-RU")} ₽</p>` : ""}
-      ${rows ? `<div class="dub-order__save"><button type="button" class="dub-order__save-btn" data-dub-save-dinein>${dineInSaveLabel()}</button><p class="dub-order__save-msg" data-dub-save-msg hidden></p></div>` : ""}
+    <div class="dub-order dub-order--drawer${state.orderOpen ? " is-open" : ""}" id="order-panel">
+      <div class="dub-order__dim" data-dub-order-close></div>
+      <aside class="dlv-drawer dub-order__sheet" role="dialog" aria-modal="true">
+        <div class="dlv-drawer__handle" aria-hidden="true"></div>
+        <div class="dlv-drawer__bar">
+          <div>
+            <h2 class="dlv-drawer__title">${dineInPanelText("title")}</h2>
+            <p class="dlv-drawer__sub">${dineInPanelText("sub")}</p>
+          </div>
+          <button type="button" class="dlv-drawer__close" id="order-close">${ui("close")}</button>
+        </div>
+        <div class="dlv-drawer__body">
+          <section class="dlv-sec">
+            <div class="dlv-sec__head">
+              <h3 class="dlv-sec__title">${dineInPanelText("items")}</h3>
+              <span class="dlv-sec__hint">${dineInCountLabel(count)}</span>
+            </div>
+            ${rows || `<div class="dlv-empty-box"><p class="dlv-empty-box__text">${dineInPanelText("empty")}</p><button type="button" class="dlv-pay-btn dlv-pay-btn--ghost" data-dub-order-close>${dineInPanelText("toMenu")}</button></div>`}
+          </section>
+          ${rows ? `<div class="dlv-drawer__foot dub-order__foot">
+            <div class="dlv-sum">
+              <div class="dlv-sum__line dlv-sum__line--total"><span>${ui("orderTotal")}</span><span>${total.toLocaleString("ru-RU")} ₽</span></div>
+            </div>
+            <div class="dub-order__save">
+              <button type="button" class="dlv-pay-btn dub-order__save-btn" data-dub-show-waiter>${dineInSaveLabel()}</button>
+              <button type="button" class="dlv-pay-btn dlv-pay-btn--ghost dub-order__clear-btn" data-dub-clear-dinein>${dineInPanelText("clear")}</button>
+              <p class="dub-order__save-msg" data-dub-save-msg hidden></p>
+            </div>
+          </div>` : ""}
+        </div>
+      </aside>
     </div>`;
 }
 
@@ -1766,6 +1812,22 @@ function onEsc(e) {
 }
 
 function bindOrderPanel() {
+  document.querySelectorAll("#order-panel [data-dub-order-close]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      state.orderOpen = false;
+      closeOverlay($("#order-panel"));
+    });
+  });
+  document.querySelectorAll("[data-dub-clear-dinein]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      state.cart = {};
+      saveCart();
+      state.orderOpen = true;
+      syncCartUi();
+    });
+  });
   document.querySelectorAll("[data-remove]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.preventDefault();
@@ -2407,5 +2469,13 @@ window.DUBROVSKY_MENU = {
   },
   getDineInCart() {
     return Object.assign({}, state.cart);
+  },
+  changeDineInCart(id, delta) {
+    if (!id || !dishById(id)) return;
+    const next = (Number(state.cart[id]) || 0) + (Number(delta) || 0);
+    if (next <= 0) delete state.cart[id];
+    else state.cart[id] = next;
+    saveCart();
+    syncCartUi();
   },
 };

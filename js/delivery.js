@@ -1034,23 +1034,44 @@
       '<span>' + esc(allAlcohol ? t("noteAlcoholOnly") : t("noteText")) + "</span>";
   }
 
+  function dineInCartQty(dishId) {
+    const m = window.DUBROVSKY_MENU;
+    if (m && typeof m.getDineInCart === "function") {
+      try { return Number(m.getDineInCart()[dishId] || 0); } catch (e) {}
+    }
+    try {
+      const raw = JSON.parse(localStorage.getItem("dub-menu-cart") || "{}");
+      return Number((raw && raw[dishId]) || 0);
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function changeDineInQty(dishId, delta) {
+    const m = window.DUBROVSKY_MENU;
+    if (m && typeof m.changeDineInCart === "function") m.changeDineInCart(dishId, delta);
+    syncAll();
+  }
+
   function cardControlHtml(dishId) {
     const dish = dlv.dishesById.get(dishId);
     if (!dish) return "";
-    if (isAlcoholicDish(dish)) {
+    const isDel = dlv.mode === "delivery";
+    if (isDel && isAlcoholicDish(dish)) {
       return '<span class="dlv-badge-dinein">' + esc(t("dineinOnly")) + "</span>";
     }
-    const qty = Number(dlv.cart[dishId] || 0);
+    const qty = isDel ? Number(dlv.cart[dishId] || 0) : dineInCartQty(dishId);
+    const attr = isDel ? "dlv" : "dine";
     if (qty > 0) {
       return (
         '<div class="dlv-stepper">' +
-        '<button type="button" class="dlv-stepper__btn" data-dlv-dec="' + esc(dishId) + '" aria-label="−">−</button>' +
+        '<button type="button" class="dlv-stepper__btn" data-' + attr + '-dec="' + esc(dishId) + '" aria-label="−">−</button>' +
         '<span class="dlv-stepper__num">' + qty + "</span>" +
-        '<button type="button" class="dlv-stepper__btn" data-dlv-inc="' + esc(dishId) + '" aria-label="+">+</button>' +
+        '<button type="button" class="dlv-stepper__btn" data-' + attr + '-inc="' + esc(dishId) + '" aria-label="+">+</button>' +
         "</div>"
       );
     }
-    return '<button type="button" class="dlv-add" data-dlv-add="' + esc(dishId) + '">' + esc(t("addToCart")) + "</button>";
+    return '<button type="button" class="dlv-add" data-' + attr + '-add="' + esc(dishId) + '">' + esc(t("addToCart")) + "</button>";
   }
 
   function mountCards() {
@@ -1067,10 +1088,12 @@
       const parent = btn.parentElement;
       if (!parent) return;
       let ctrl = parent.querySelector(".dlv-card-ctrl");
-      if (!isDel) {
+      if (!isDel && !card) {
+        // Pairing / detail "+" buttons keep their own look in "В зале".
         if (ctrl) ctrl.remove();
         return;
       }
+      // Same capsule "+ в корзину" / stepper "− 1 +" on catalog cards in both "В зале" and "Доставка".
       if (!ctrl) {
         ctrl = document.createElement("div");
         ctrl.className = "dlv-card-ctrl";
@@ -2165,6 +2188,21 @@
           return;
         }
         changeQty(id, 1);
+        return;
+      }
+
+      const dineAdd = e.target.closest("[data-dine-add], [data-dine-inc]");
+      if (dineAdd) {
+        e.preventDefault();
+        e.stopPropagation();
+        changeDineInQty(dineAdd.dataset.dineAdd || dineAdd.dataset.dineInc, 1);
+        return;
+      }
+      const dineDec = e.target.closest("[data-dine-dec]");
+      if (dineDec) {
+        e.preventDefault();
+        e.stopPropagation();
+        changeDineInQty(dineDec.dataset.dineDec, -1);
         return;
       }
 
