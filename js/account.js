@@ -22,6 +22,7 @@
   const SS_ERROR = "dub-yandex-oauth-error";
   const SS_RETURN = "dub-yandex-return-hash";
   const SS_OPEN = "dub-yandex-open-account";
+  const SS_FORCE_CONFIRM = "dub-yandex-force-confirm";
 
   const USER_ICON =
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>';
@@ -1045,7 +1046,10 @@
       '<h2 class="acc-title">' + esc(t("title")) + "</h2>" +
       '<p class="acc-sub">' + esc(logged ? t("subUser")(displayPersonName(acc.profile.name || "")) : t("subGuest")) + "</p>" +
       "</div>" +
+      '<div class="acc-bar__actions">' +
+      (logged ? '<button type="button" class="acc-logout" data-acc-logout>' + esc(t("logout")) + "</button>" : "") +
       '<button type="button" class="acc-close" data-acc-close>' + esc(t("close")) + "</button>" +
+      "</div>" +
       "</div>" +
       (logged
         ? '<div class="acc-tabs" role="tablist">' +
@@ -1133,11 +1137,15 @@
     ssSet(SS_RETURN, h.startsWith("#/") ? h : "");
     ssSet(SS_OPEN, "1");
     const redirect = location.origin + location.pathname;
+    // After an explicit «Выйти» ask Yandex to show the account chooser instead of silently
+    // signing the guest back into the previous account.
+    const forceConfirm = ssGet(SS_FORCE_CONFIRM) === "1";
+    ssDel(SS_FORCE_CONFIRM);
     location.assign(
       YANDEX_AUTHORIZE +
         "?response_type=token&client_id=" + encodeURIComponent(YANDEX_CLIENT_ID) +
         "&redirect_uri=" + encodeURIComponent(redirect) +
-        "&force_confirm=no"
+        "&force_confirm=" + (forceConfirm ? "yes" : "no")
     );
   }
 
@@ -1268,10 +1276,18 @@
     startYandexLogin();
   }
 
-  function logout() {
+  function logout(explicit) {
     // Keep this user's orders, addresses and profile under their Yandex id.
     if (acc.loggedIn && acc.userId) saveUserData(acc.userId, acc);
+    const wasLogged = acc.loggedIn;
     acc = defaultState();
+    // Drop the session and its OAuth token completely (history stays under dub-guest-user:<id>).
+    try {
+      localStorage.removeItem(STORAGE_SESSION);
+    } catch {}
+    ssDel(SS_TOKEN);
+    ssDel(SS_ERROR);
+    if (explicit && wasLogged) ssSet(SS_FORCE_CONFIRM, "1");
     ui.addrForm = null;
     ui.error = "";
     ui.authError = "";
@@ -1584,7 +1600,7 @@
       }
       if (e.target.closest("[data-acc-logout]")) {
         e.preventDefault();
-        logout();
+        logout(true);
         return;
       }
     },
