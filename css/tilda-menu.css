@@ -12905,3 +12905,50 @@ body:has(.dub-qr-menu) {
     z-index: 3;
   }
 }
+
+/* ===== ca21-live: catalog/search at 480–767px — the kit stacks .body--is-categories only up to 479px,
+   so at 480–767 the phone header, section bar, category tabs and dishes stood side by side in a row.
+   Stack them vertically, as on phones up to 479px. ===== */
+@media screen and (max-width: 767px) {
+  #rec7286133201 .dub-qr-menu #app > .body--is-categories,
+  .dub-qr-menu #app > .body--is-categories,
+  #app > .body--is-categories {
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+  }
+  #rec7286133201 .dub-qr-menu .body--is-categories > .dub-mobile-brand,
+  .dub-qr-menu .body--is-categories > .dub-mobile-brand {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 0 0 auto !important;
+    align-self: stretch !important;
+  }
+  #rec7286133201 .dub-qr-menu .body--is-categories > .dub-section-bar,
+  .dub-qr-menu .body--is-categories > .dub-section-bar,
+  #rec7286133201 .dub-qr-menu .body--is-categories > .navbar,
+  .dub-qr-menu .body--is-categories > .navbar,
+  #rec7286133201 .dub-qr-menu .body--is-categories > .categories-items,
+  .dub-qr-menu .body--is-categories > .categories-items {
+    width: 100% !important;
+    max-width: 100% !important;
+    align-self: stretch !important;
+  }
+}
+
+/* ===== ca21-arch: bar (cocktails) on phone — the glass top was cut by the arch top.
+   Arch grows ~10% downward (360 -> 396px, top stays), the glass keeps its size and moves down a little,
+   so it sits fully inside the arch with air above. Wine and kitchen arches unchanged. ===== */
+@media screen and (max-width: 767px) {
+  #rec7286133201 .dub-qr-menu .body--is-bar-page .item-card .card__center-align.is--bar,
+  .dub-qr-menu .body--is-bar-page .item-card .card__center-align.is--bar,
+  .body--is-bar-page .card__center-align.is--bar {
+    height: 396px !important;
+  }
+  #rec7286133201 .dub-qr-menu .body--is-bar-page .card__center-align.is--bar .bar__image-container,
+  .dub-qr-menu .body--is-bar-page .card__center-align.is--bar .bar__image-container,
+  .body--is-bar-page .card__center-align.is--bar .bar__image-container {
+    top: 28px !important;
+    bottom: auto !important;
+    height: 360px !important;
+  }
+}
