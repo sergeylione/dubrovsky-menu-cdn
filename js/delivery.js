@@ -26,6 +26,7 @@
   const DELIVERY_FLAG_POLL_MS = 30000;
   const STORAGE_LIVE_ORDER = "dub-delivery-live-order";
   const STORAGE_GUEST_ORDERS = "dub-delivery-guest-orders"; // orders placed on this device, bound to a Yandex ID
+  const STORAGE_DISMISSED_ORDER = "dub-delivery-dismissed-order"; // final order whose floating card the guest closed with ×
   const SS_CHECKOUT_RETURN = "dub-yandex-return-checkout";
 
   const I18N = {
@@ -997,10 +998,36 @@
     if (a && typeof a.open === "function") a.open();
   }
 
+  // National 10 digits of a Russian number: drop trunk/country prefix 8 or 7.
+  function ruNationalDigits(raw) {
+    let d = String(raw || "").replace(/\D/g, "");
+    while (d.length > 10 && (d[0] === "7" || d[0] === "8")) d = d.slice(1);
+    if (d.length === 11 && (d[0] === "7" || d[0] === "8")) d = d.slice(1);
+    // Guest started with 8 or 7 (trunk / country code) before the operator code (9xx…).
+    while (d.length > 1 && d.length <= 10 && (d[0] === "8" || d[0] === "7") && d[1] === "9") d = d.slice(1);
+    if (d.length === 1 && (d === "8" || d === "7")) d = "";
+    return d.slice(0, 10);
+  }
+
+  function formatRuPhone(national) {
+    const p = national;
+    let out = "+7";
+    if (p.length) out += " (" + p.slice(0, 3);
+    if (p.length >= 3) out += ")";
+    if (p.length > 3) out += " " + p.slice(3, 6);
+    if (p.length > 6) out += "-" + p.slice(6, 8);
+    if (p.length > 8) out += "-" + p.slice(8, 10);
+    return out;
+  }
+
   function normalizePhone(raw) {
     const src = String(raw || "").trim();
     if (!src) return "";
     let d = src.replace(/\D/g, "");
+    if (d.length >= 10 && d.length <= 12) {
+      const nat = ruNationalDigits(src);
+      if (nat.length === 10) return formatRuPhone(nat);
+    }
     if (d.length === 11 && (d[0] === "7" || d[0] === "8")) {
       d = "7" + d.slice(1);
       const p = d.slice(1);
@@ -1521,9 +1548,26 @@
 
   const LIVE_STEPS = ["new", "accepted", "cooking", "courier", "delivered"];
 
+  function readDismissedOrder() {
+    try {
+      return localStorage.getItem(STORAGE_DISMISSED_ORDER) || "";
+    } catch {
+      return "";
+    }
+  }
+
+  function isFinalLiveData(d) {
+    if (!d) return false;
+    return Boolean(d.final) || ["delivered", "completed", "canceled", "cancelled"].indexOf(String(d.status)) !== -1;
+  }
+
+  function isLiveOrderDismissed() {
+    return Boolean(live.order && readDismissedOrder() === String(live.order.orderId));
+  }
+
   function renderLiveCard() {
     let el = document.getElementById("dlv-live-order");
-    if (!live.order || live.hidden || !live.data) {
+    if (!live.order || live.hidden || !live.data || isLiveOrderDismissed()) {
       if (el) el.remove();
       return;
     }
@@ -1612,6 +1656,10 @@
       if (e.target.closest("[data-dlv-live-close]")) {
         e.preventDefault();
         live.hidden = true;
+        // Final order: remember the dismissal across navigation and reloads (history in the account is kept).
+        if (live.order && isFinalLiveData(live.data)) {
+          try { localStorage.setItem(STORAGE_DISMISSED_ORDER, String(live.order.orderId)); } catch {}
+        }
         renderLiveCard();
         return;
       }
@@ -1690,6 +1738,7 @@
       const token = r.body.trackingToken || r.body.guestToken;
       live.order = { orderId: r.body.orderId, token };
       rememberGuestOrder(r.body, token, payload);
+      try { localStorage.removeItem(STORAGE_DISMISSED_ORDER); } catch {}
       live.data = null;
       live.hidden = false;
       saveLiveOrder();
@@ -1982,12 +2031,50 @@
     true
   );
 
+  // Live mask for manual phone input: always +7 (9XX) XXX-XX-XX, leading 8/7 are not operator digits.
+  function applyPhoneMask(input, ev) {
+    const raw = String(input.value || "");
+    const inputType = ev && ev.inputType ? String(ev.inputType) : "";
+    const deleting = inputType.indexOf("delete") === 0;
+    let d = raw.replace(/\D/g, "");
+    if (deleting) {
+      // "+7" alone after deleting the last national digit -> clear the field.
+      if (!d || d === "7") {
+        input.value = "";
+        dlv.draft.phone = "";
+        saveDraft();
+        return;
+      }
+    }
+    if (!d) {
+      input.value = "";
+      dlv.draft.phone = "";
+      saveDraft();
+      return;
+    }
+    // Foreign numbers typed with "+" and another country code are left as typed.
+    if (raw.trim()[0] === "+" && raw.trim().slice(1).replace(/\D/g, "")[0] !== "7" && raw.trim().slice(1).replace(/\D/g, "")[0] !== "8") {
+      return;
+    }
+    let nat = ruNationalDigits(raw);
+    if (deleting && input._dlvPrevNational != null && nat === input._dlvPrevNational && nat.length) {
+      nat = nat.slice(0, -1);
+    }
+    const out = nat ? formatRuPhone(nat) : deleting ? "" : "+7";
+    if (input.value !== out) input.value = out;
+    input._dlvPrevNational = nat;
+    dlv.draft.phone = out;
+    saveDraft();
+    try { input.setSelectionRange(out.length, out.length); } catch {}
+  }
+
   let addrTimer = null;
   document.addEventListener("input", (e) => {
     const field = e.target.dataset?.dlvField;
     if (!field) return;
     dlv.draft[field] = e.target.value;
     saveDraft();
+    if (field === "phone") applyPhoneMask(e.target, e);
     if (field === "name" || field === "phone") {
       if (field === "name") dlv.draft.nameAuto = false;
       if (field === "phone") dlv.draft.phoneAuto = false;

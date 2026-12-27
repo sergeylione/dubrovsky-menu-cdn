@@ -71,6 +71,10 @@
       orderNum: "Заказ № ",
       courier: "курьер",
       pickup: "самовывоз",
+      kindDelivery: "Доставка",
+      kindPickup: "Самовывоз",
+      kindDinein: "В зале",
+      dineinDup: (id) => "Заказ " + id + " уже сохранён в истории",
       stepPaid: "оплачен",
       stepKitchen: "на кухне",
       stepCooking: "готовится",
@@ -191,6 +195,10 @@
       orderNum: "Order #",
       courier: "courier",
       pickup: "pickup",
+      kindDelivery: "Delivery",
+      kindPickup: "Pickup",
+      kindDinein: "Dine-in",
+      dineinDup: (id) => "Order " + id + " is already in your history",
       stepPaid: "paid",
       stepKitchen: "in kitchen",
       stepCooking: "preparing",
@@ -311,6 +319,10 @@
       orderNum: "订单号 ",
       courier: "骑手配送",
       pickup: "到店自取",
+      kindDelivery: "外送",
+      kindPickup: "自取",
+      kindDinein: "堂食",
+      dineinDup: (id) => "订单 " + id + " 已保存到订单记录",
       stepPaid: "已支付",
       stepKitchen: "已到后厨",
       stepCooking: "制作中",
@@ -477,6 +489,21 @@
   function orderKindLabel(o) {
     if (isDineIn(o)) return t("dinein");
     return o.deliveryType !== "pickup" ? t("courier") : t("pickup");
+  }
+
+  // Visible order-type badge: «Доставка» / «Самовывоз» / «В зале» (RU / EN / ZH).
+  function orderTypeKey(o) {
+    if (isDineIn(o)) return "dinein";
+    return o && o.deliveryType === "pickup" ? "pickup" : "delivery";
+  }
+
+  function orderTypeLabel(o) {
+    const k = orderTypeKey(o);
+    return k === "dinein" ? t("kindDinein") : k === "pickup" ? t("kindPickup") : t("kindDelivery");
+  }
+
+  function orderTypeBadge(o) {
+    return '<span class="acc-type acc-type--' + orderTypeKey(o) + '" data-acc-order-type="' + orderTypeKey(o) + '">' + esc(orderTypeLabel(o)) + "</span>";
   }
 
   function uid(prefix) {
@@ -1049,6 +1076,7 @@
   function dineInActiveCardHtml(o) {
     return (
       '<div class="acc-card acc-card--active acc-card--dinein" data-acc-active-order="' + esc(o.orderId) + '">' +
+      '<div class="acc-card__type">' + orderTypeBadge(o) + "</div>" +
       '<div class="acc-card__top">' +
       "<div>" +
       '<div class="acc-order-id">' + esc(t("orderNum")) + esc(o.orderId) + "</div>" +
@@ -1109,6 +1137,7 @@
 
     return (
       '<div class="acc-card acc-card--active" data-acc-active-order="' + esc(o.orderId) + '">' +
+      '<div class="acc-card__type">' + orderTypeBadge(o) + "</div>" +
       '<div class="acc-card__top">' +
       "<div>" +
       '<div class="acc-order-id">' + esc(t("orderNum")) + esc(o.number || o.orderId) + "</div>" +
@@ -1149,6 +1178,7 @@
     const payLine = !dinein && isLive(o) ? " · " + t("livePayment") + ": " + paymentLabel(o) : "";
     return (
       '<div class="acc-card" data-acc-history-order="' + esc(o.orderId) + '">' +
+      '<div class="acc-card__type">' + orderTypeBadge(o) + "</div>" +
       '<div class="acc-card__top">' +
       "<div>" +
       '<div class="acc-order-id">' + esc(t("orderNum")) + esc(o.number || o.orderId) + "</div>" +
@@ -1181,7 +1211,7 @@
     return (
       '<section class="acc-sec">' +
       '<div class="acc-sec__head"><h3 class="acc-h">' + esc(t("activeTitle")) + "</h3>" +
-      (a ? '<span class="acc-pill">' + esc(orderKindLabel(a)) + "</span>" : "") +
+      (a ? '<span class="acc-pill">' + esc(orderTypeLabel(a)) + "</span>" : "") +
       "</div>" +
       (a ? activeCardHtml(a) : emptyHtml(t("noActive"))) +
       "</section>" +
@@ -1647,6 +1677,7 @@
     if (!pending.length || !acc.loggedIn) return;
     for (const o of pending) {
       if (!o || !o.orderId) continue;
+      o.yandexId = String(acc.userId);
       if (acc.orders.some((x) => x.orderId === o.orderId)) continue;
       if (acc.activeOrder && acc.activeOrder.orderId === o.orderId) continue;
       placeDineInOrder(o);
@@ -1721,10 +1752,39 @@
     el.hidden = !text;
   }
 
+  const DINEIN_DEDUPE_MS = 10 * 60 * 1000;
+
+  function dineInSignature(o) {
+    return (o && o.items ? o.items : [])
+      .map((it) => String(it.id) + "×" + (Number(it.qty) || 0))
+      .sort()
+      .join("|");
+  }
+
+  // Same composition saved recently -> return the existing order instead of creating a duplicate.
+  function findRecentSameDineIn(order, list) {
+    const sig = dineInSignature(order);
+    if (!sig) return null;
+    const now = Date.now();
+    for (const o of list || []) {
+      if (!o || !isDineIn(o)) continue;
+      const age = now - new Date(o.createdAt || 0).getTime();
+      if (age >= 0 && age <= DINEIN_DEDUPE_MS && dineInSignature(o) === sig) return o;
+    }
+    return null;
+  }
+
   function saveDineInOrder() {
     const order = buildDineInOrder();
     if (!order) return;
     if (acc.loggedIn && acc.userId) {
+      const dup = findRecentSameDineIn(order, historyOrders());
+      if (dup) {
+        orderPanelMsg(t("dineinDup")(dup.orderId));
+        showToast(t("dineinDup")(dup.orderId));
+        return dup;
+      }
+      order.yandexId = String(acc.userId);
       placeDineInOrder(order);
       saveState();
       orderPanelMsg(t("dineinSaved")(order.orderId));
@@ -1733,6 +1793,12 @@
       return;
     }
     const pending = readPendingDineIn();
+    const dupPending = findRecentSameDineIn(order, pending);
+    if (dupPending) {
+      orderPanelMsg(t("pendingNote"));
+      openAccount();
+      return dupPending;
+    }
     pending.push(order);
     writeJson(STORAGE_PENDING_DINEIN, pending);
     orderPanelMsg(t("pendingNote"));
