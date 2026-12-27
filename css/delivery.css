@@ -2396,3 +2396,48 @@ a.dlv-courier-map-link {
   line-height: 1.35;
   color: rgba(241, 233, 218, 0.62);
 }
+
+/* ---------- Phone header bar: "Корзина" sits right next to the account icon ----------
+   The bar uses space-between (and center on dish pages), which left the cart in the middle.
+   An auto left margin on the cart takes all free space, so the gap stays between the
+   "в зале / доставка" switch and the cart; the cart and the account icon keep the bar gap (8px). */
+@media screen and (max-width: 767px) {
+  .dlv-mobile-bar > .dlv-cart {
+    margin-left: auto;
+  }
+  .dlv-mobile-bar > .dlv-cart + .dlv-account {
+    margin-left: 0;
+  }
+}
+
+/* ---------- Delivery terms line in the checkout drawer (delivery mode, RU / EN / CH) ---------- */
+.dlv-fee-terms {
+  margin: 14px 0 0;
+  padding: 9px 14px 10px;
+  border: 1px solid rgba(198, 164, 67, 0.38);
+  border-radius: 12px;
+  background: rgba(198, 164, 67, 0.08);
+  color: #E8D9A8;
+  font-family: Munterra, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+@media screen and (max-width: 767px) {
+  .dlv-fee-terms {
+    margin-top: 12px;
+    padding: 8px 12px 9px;
+    font-size: 12px;
+  }
+}
+
+/* ---------- Checkout: one continuous scrollable sheet ----------
+   Payment, totals and the pay button used to be a separate fixed footer that ate half of the
+   phone screen and cut the delivery block in two. The footer now lives inside .dlv-drawer__body,
+   so everything below the compact header scrolls together. */
+.dlv-drawer__body > .dlv-drawer__foot {
+  padding: 12px 0 calc(20px + env(safe-area-inset-bottom, 0px));
+  margin-top: 4px;
+  background: transparent;
+}

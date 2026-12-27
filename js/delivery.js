@@ -6,6 +6,55 @@
 (function () {
   "use strict";
 
+  /* ---------- One-time cleanup of old test orders in this browser (27.12.2026) ----------
+     The server orders table was cleared; drop the copies kept in localStorage.
+     Keeps Yandex ID sign-in (dub-guest-session), the guest profile and saved addresses. */
+  (function resetTestOrdersOnce() {
+    const FLAG = "dubrovsky_orders_reset_20261227";
+    try {
+      if (localStorage.getItem(FLAG) === "1") return;
+      const orderKeys = [
+        "dub-delivery-last-order",
+        "dub-delivery-live-order",
+        "dub-delivery-guest-orders",
+        "dub-delivery-dismissed-order",
+        "dub-guest-pending-dinein",
+        "dub-guest-account",
+        "dubrovsky_active_order",
+        "dubrovsky_orders",
+        "dlv_orders",
+        "dubrovsky_dismissed_order",
+      ];
+      for (const k of orderKeys) localStorage.removeItem(k);
+      // Any other leftover key that clearly stores orders (never the session, profile or addresses).
+      const extra = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k === FLAG) continue;
+        if (k.indexOf("dub-guest-user:") === 0 || k === "dub-guest-session") continue;
+        if (/^(dub|dlv|dubrovsky)[-_][a-z0-9_-]*order/i.test(k)) extra.push(k);
+      }
+      extra.forEach((k) => localStorage.removeItem(k));
+      // Per-account data: keep profile + addresses, drop orders / active order.
+      const userKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf("dub-guest-user:") === 0) userKeys.push(k);
+      }
+      for (const k of userKeys) {
+        try {
+          const data = JSON.parse(localStorage.getItem(k) || "null");
+          if (!data || typeof data !== "object") continue;
+          data.orders = [];
+          data.activeOrder = null;
+          delete data.seenLastOrderId;
+          localStorage.setItem(k, JSON.stringify(data));
+        } catch (e) {}
+      }
+      localStorage.setItem(FLAG, "1");
+    } catch (e) {}
+  })();
+
   const STORAGE_MODE = "dub-delivery-mode";
   const STORAGE_CART = "dub-delivery-cart";
   const STORAGE_DRAFT = "dub-delivery-draft";
@@ -20,7 +69,8 @@
   /* Delivery ordering is paused until Yandex Delivery and Yandex Pay are connected. */
   /* Delivery ordering follows the live switch in the admin (/admin on dubrest.ru).
      Paused (safe default) until GET /api/public/delivery-status answers enabled: true. */
-  let DELIVERY_ORDERING_PAUSED = true;
+  // Not paused until the server explicitly says delivery is off (no "unavailable" flash while loading).
+  let DELIVERY_ORDERING_PAUSED = false;
   const API_BASE = ""; // same origin: https://dubrest.ru and https://www.dubrest.ru
   const LIVE_STATUS_POLL_MS = 5000;
   const DELIVERY_FLAG_POLL_MS = 30000;
@@ -41,6 +91,7 @@
       authRequiredTitle: "Для оформления заказа войдите через Яндекс ID",
       authRequiredText: "Имя и номер телефона подставятся из вашего профиля Яндекс ID.",
       authRequiredBtn: "Войти через Яндекс ID",
+      authCheckoutBtn: "Войдите в аккаунт, чтобы оформить доставку",
       authFromYandex: "Данные из Яндекс ID",
       orderSendFailed: "Не удалось оформить заказ, попробуйте ещё раз",
       paymentLinkFailed: "Заказ создан, но страница оплаты не открылась",
@@ -48,6 +99,7 @@
       livePayment: "Оплата",
       liveTotal: "Сумма",
       liveDetails: "подробнее",
+      liveCollapse: "свернуть",
       liveClose: "Скрыть",
       livePayPending: "Ожидает оплаты",
       livePayPaid: "Оплачен",
@@ -90,6 +142,9 @@
       feeHintPaid: "Доставка 500 ₽ · Бесплатно от 1 500 ₽",
       feeHintLeft: "Ещё {n} ₽ до бесплатной доставки",
       feeHintFree: "Доставка бесплатно",
+      feeTerms: "Доставка: до 1 500 ₽ — 500 ₽ · от 1 500 ₽ — бесплатно · самовывоз — бесплатно",
+      courierTariffPaid: "Курьер Яндекс Доставки",
+      courierTariffFree: "Курьер Яндекс Доставки · бесплатно",
       paymentTitle: "Оплата",
       receipt54: "Электронный чек придёт на email/SMS по 54-ФЗ",
       payCard: "яндекс пэй",
@@ -147,6 +202,7 @@
       authRequiredTitle: "Sign in with Yandex ID to place your order",
       authRequiredText: "Your name and phone number will be filled in from your Yandex ID profile.",
       authRequiredBtn: "Sign in with Yandex ID",
+      authCheckoutBtn: "Sign in to place a delivery order",
       authFromYandex: "Details from Yandex ID",
       orderSendFailed: "Could not place the order, please try again",
       paymentLinkFailed: "Order created, but the payment page did not open",
@@ -154,6 +210,7 @@
       livePayment: "Payment",
       liveTotal: "Total",
       liveDetails: "details",
+      liveCollapse: "collapse",
       liveClose: "Hide",
       livePayPending: "Awaiting payment",
       livePayPaid: "Paid",
@@ -190,6 +247,9 @@
       feeHintPaid: "Delivery 500 ₽ · Free from 1 500 ₽",
       feeHintLeft: "{n} ₽ more for free delivery",
       feeHintFree: "Free delivery",
+      feeTerms: "Delivery: under 1 500 ₽ — 500 ₽ · from 1 500 ₽ — free · pickup — free",
+      courierTariffPaid: "Yandex Delivery courier",
+      courierTariffFree: "Yandex Delivery courier · free",
       paymentTitle: "Payment",
       receipt54: "Electronic 54-FZ receipt via email/SMS",
       payCard: "yandex pay",
@@ -247,6 +307,7 @@
       authRequiredTitle: "请先通过 Yandex ID 登录后再下单",
       authRequiredText: "您的姓名和电话号码将从 Yandex ID 个人资料中自动填写。",
       authRequiredBtn: "使用 Yandex ID 登录",
+      authCheckoutBtn: "请登录账户以提交外送订单",
       authFromYandex: "来自 Yandex ID 的信息",
       orderSendFailed: "下单失败，请重试",
       paymentLinkFailed: "订单已创建，但支付页面未能打开",
@@ -254,6 +315,7 @@
       livePayment: "支付",
       liveTotal: "金额",
       liveDetails: "详情",
+      liveCollapse: "收起",
       liveClose: "隐藏",
       livePayPending: "等待支付",
       livePayPaid: "已支付",
@@ -290,6 +352,9 @@
       feeHintPaid: "配送 500 ₽ · 满 1 500 ₽ 免费",
       feeHintLeft: "还差 {n} ₽ 即可免费配送",
       feeHintFree: "免费配送",
+      feeTerms: "外送：1 500 ₽ 以下 — 500 ₽ · 满 1 500 ₽ 免运费 · 自取免费",
+      courierTariffPaid: "Yandex 配送快递员",
+      courierTariffFree: "Yandex 配送快递员 · 免费",
       paymentTitle: "支付方式",
       receipt54: "电子发票将按 54-FZ 发送至邮箱/短信",
       payCard: "yandex pay",
@@ -670,6 +735,11 @@
   function deliveryFeeFor(subtotal, deliveryType, count) {
     if (deliveryType !== "courier" || !(count > 0)) return 0;
     return Number(subtotal) >= FREE_DELIVERY_FROM ? 0 : COURIER_FEE;
+  }
+
+  function courierTariffText(stats) {
+    if (stats && Number(stats.subtotal) >= FREE_DELIVERY_FROM && stats.count > 0) return t("courierTariffFree");
+    return t("courierTariffPaid");
   }
 
   function deliveryFeeHint(stats, isCourier) {
@@ -1225,7 +1295,7 @@
         '<div class="dlv-calc">' +
         '<div class="dlv-calc__left">' +
         '<span class="dlv-ya"><span class="dlv-ya__mark">Я</span><span>' + esc(t("yandexCourier")) + "</span></span>" +
-        '<span class="dlv-calc__text">' + esc(t("expressCourier")) + " · ~" + dlv.estimate.etaMin + "–" + dlv.estimate.etaMax + " " + esc(t("minShort")) + "</span>" +
+        '<span class="dlv-calc__text">' + esc(courierTariffText(stats)) + "</span>" +
         "</div>" +
         '<div class="dlv-calc__price">' + esc(formatRub(stats.fee)) + "</div>" +
         "</div>" +
@@ -1278,6 +1348,7 @@
       "</div>" +
       itemsHtml +
       "</section>" +
+      (dlv.mode === "delivery" ? '<p class="dlv-fee-terms">' + esc(t("feeTerms")) + "</p>" : "") +
       (stats.count > 0
         ? '<section class="dlv-sec">' +
           '<div class="dlv-sec__head"><h3 class="dlv-sec__title">' + esc(t("extra")) + "</h3></div>" +
@@ -1312,7 +1383,6 @@
           "</section>" +
           guestFieldsHtml
         : "") +
-      "</div>" +
       (stats.count > 0
         ? '<div class="dlv-drawer__foot">' +
           '<div class="dlv-sec dlv-sec--pay">' +
@@ -1340,12 +1410,13 @@
           (DELIVERY_ORDERING_PAUSED
             ? '<a class="dlv-pay-btn" data-dlv-paused="1" href="https://dubrest.ru/#delivery">' + esc(t("serviceUnavailable")) + "</a>"
             : !authorized
-            ? '<button type="button" class="dlv-pay-btn dlv-pay-btn--auth" data-dlv-yandex-login><span class="dlv-ya__mark" aria-hidden="true">Я</span><span>' + esc(t("authRequiredBtn")) + "</span></button>"
+            ? '<button type="button" class="dlv-pay-btn dlv-pay-btn--auth" data-dlv-yandex-login><span class="dlv-ya__mark" aria-hidden="true">Я</span><span>' + esc(t("authCheckoutBtn")) + "</span></button>"
             : '<button type="button" class="dlv-pay-btn" data-dlv-submit' + (canSubmit ? "" : " disabled") + ">" +
               esc(t("payBtn")) + " " + esc(formatRub(stats.total)) +
               "</button>") +
           "</div>"
         : "") +
+      "</div>" +
       "</aside>";
 
     ov.hidden = false;
@@ -1606,14 +1677,46 @@
     return { ok: res.ok, status: res.status, body };
   }
 
+  // Last definite answer from the server. The public endpoint intermittently answers with the
+  // site's HTML 404 (only some upstreams serve /api), which must NOT be read as "delivery off".
+  const DELIVERY_FLAG_KEY = "dub-delivery-enabled";
+  try {
+    const cached = localStorage.getItem(DELIVERY_FLAG_KEY);
+    if (cached === "0") DELIVERY_ORDERING_PAUSED = true;
+  } catch {}
+
+  let deliveryFlagRetryTimer = null;
+  let deliveryFlagBusy = false;
   async function refreshDeliveryFlag() {
-    let enabled = false;
+    if (deliveryFlagBusy) return;
+    deliveryFlagBusy = true;
     try {
-      const r = await apiJson("/api/public/delivery-status");
-      enabled = !!(r.ok && r.body && r.body.enabled === true);
-    } catch {
-      enabled = false; // network error -> safe fallback: ordering stays closed
+      await refreshDeliveryFlagOnce();
+    } finally {
+      deliveryFlagBusy = false;
     }
+  }
+  async function refreshDeliveryFlagOnce() {
+    let enabled = null; // null = no definite answer
+    for (let attempt = 0; attempt < 10 && enabled === null; attempt++) {
+      try {
+        const r = await apiJson("/api/public/delivery-status");
+        if (r.ok && r.body && typeof r.body === "object") {
+          const v = typeof r.body.enabled === "boolean" ? r.body.enabled : r.body.delivery_enabled;
+          if (v === true || v === 1 || v === "1") enabled = true;
+          else if (v === false || v === 0 || v === "0") enabled = false;
+        }
+      } catch {}
+      if (enabled === null && attempt < 9) await new Promise((res) => setTimeout(res, Math.min(1200, 250 * (attempt + 1))));
+    }
+    if (enabled === null) {
+      // Still no definite answer: try again soon rather than waiting for the 30 s poll.
+      clearTimeout(deliveryFlagRetryTimer);
+      deliveryFlagRetryTimer = setTimeout(refreshDeliveryFlag, 2000);
+      return; // keep the last known state instead of falsely pausing
+    }
+    clearTimeout(deliveryFlagRetryTimer);
+    try { localStorage.setItem(DELIVERY_FLAG_KEY, enabled ? "1" : "0"); } catch {}
     const paused = !enabled;
     if (paused !== DELIVERY_ORDERING_PAUSED) {
       DELIVERY_ORDERING_PAUSED = paused;
@@ -1726,7 +1829,7 @@
       "</div>" +
       (items ? '<div class="dlv-live-order__items"' + (live.expanded ? "" : " hidden") + ">" + items + "</div>" : "") +
       (items
-        ? '<button type="button" class="dlv-live-order__more" data-dlv-live-more>' + esc(t("liveDetails")) + "</button>"
+        ? '<button type="button" class="dlv-live-order__more" data-dlv-live-more>' + esc(live.expanded ? t("liveCollapse") : t("liveDetails")) + "</button>"
         : "");
     if (el.dataset.sig !== html) {
       el.innerHTML = html;
@@ -1740,7 +1843,8 @@
       const r = await apiJson(
         "/api/public/orders/" + encodeURIComponent(live.order.orderId) + "?t=" + encodeURIComponent(live.order.token)
       );
-      if (r.status === 404) {
+      // Only the API's own JSON 404 means the order is gone; the intermittent HTML 404 from the proxy does not.
+      if (r.status === 404 && r.body && typeof r.body === "object" && r.body.error) {
         live.order = null;
         live.data = null;
         saveLiveOrder();
@@ -2228,8 +2332,7 @@
           const textEl = document.querySelector(".dlv-calc__text");
           if (priceEl) priceEl.textContent = formatRub(cartStats().fee);
           if (textEl) {
-            textEl.textContent =
-              t("expressCourier") + " · ~" + dlv.estimate.etaMin + "–" + dlv.estimate.etaMax + " " + t("minShort");
+            textEl.textContent = courierTariffText(cartStats());
           }
           const submitEl = document.querySelector("[data-dlv-submit]");
           if (submitEl) {

@@ -1327,3 +1327,92 @@
   background: rgba(160, 190, 140, 0.1);
   color: #c9dcb8;
 }
+
+/* ---------- Stable scrollbar gutter: switching tabs must not shift the layout
+   when one tab scrolls and another does not ---------- */
+.acc-body {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
+/* ---------- Soft fade of the tab content (opacity only, no layout shift) ---------- */
+.acc-body.is--tab-swap > * {
+  animation: acc-tab-fade 0.2s ease-out;
+}
+@keyframes acc-tab-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acc-body.is--tab-swap > * { animation: none; }
+}
+
+/* ---------- Guest terms card under "Выйти" on the Profile tab ---------- */
+.acc-sec.acc-terms {
+  margin-top: 4px;
+  padding: 16px 18px 14px;
+  border: 1px solid rgba(198, 164, 67, 0.32);
+  border-radius: 16px;
+  background: rgba(198, 164, 67, 0.06);
+}
+.acc-terms__title {
+  margin: 0 0 10px;
+  font-family: Munterra, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #C6A443;
+}
+.acc-terms__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.acc-terms__item {
+  position: relative;
+  padding-left: 14px;
+  font-family: "PT Serif", Ptserif, serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: rgba(241, 233, 218, 0.82);
+}
+.acc-terms__item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #C6A443;
+}
+.acc-terms__label {
+  font-family: Munterra, sans-serif;
+  color: #F1E9DA;
+}
+.acc-terms__label::after {
+  content: ":";
+}
+.acc-terms__phone {
+  color: #C6A443;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: text-shadow 0.24s ease;
+}
+.acc-terms__phone:hover,
+.acc-terms__phone:focus-visible {
+  text-shadow: 0 0 14px rgba(198, 164, 67, 0.58);
+  outline: none;
+}
+@media screen and (max-width: 767px) {
+  .acc-sec.acc-terms {
+    padding: 14px 14px 12px;
+    border-radius: 14px;
+  }
+  .acc-terms__item {
+    font-size: 13.5px;
+  }
+}

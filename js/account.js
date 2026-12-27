@@ -9,6 +9,55 @@
 (function () {
   "use strict";
 
+  /* ---------- One-time cleanup of old test orders in this browser (27.12.2026) ----------
+     The server orders table was cleared; drop the copies kept in localStorage.
+     Keeps Yandex ID sign-in (dub-guest-session), the guest profile and saved addresses. */
+  (function resetTestOrdersOnce() {
+    const FLAG = "dubrovsky_orders_reset_20261227";
+    try {
+      if (localStorage.getItem(FLAG) === "1") return;
+      const orderKeys = [
+        "dub-delivery-last-order",
+        "dub-delivery-live-order",
+        "dub-delivery-guest-orders",
+        "dub-delivery-dismissed-order",
+        "dub-guest-pending-dinein",
+        "dub-guest-account",
+        "dubrovsky_active_order",
+        "dubrovsky_orders",
+        "dlv_orders",
+        "dubrovsky_dismissed_order",
+      ];
+      for (const k of orderKeys) localStorage.removeItem(k);
+      // Any other leftover key that clearly stores orders (never the session, profile or addresses).
+      const extra = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k === FLAG) continue;
+        if (k.indexOf("dub-guest-user:") === 0 || k === "dub-guest-session") continue;
+        if (/^(dub|dlv|dubrovsky)[-_][a-z0-9_-]*order/i.test(k)) extra.push(k);
+      }
+      extra.forEach((k) => localStorage.removeItem(k));
+      // Per-account data: keep profile + addresses, drop orders / active order.
+      const userKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf("dub-guest-user:") === 0) userKeys.push(k);
+      }
+      for (const k of userKeys) {
+        try {
+          const data = JSON.parse(localStorage.getItem(k) || "null");
+          if (!data || typeof data !== "object") continue;
+          data.orders = [];
+          data.activeOrder = null;
+          delete data.seenLastOrderId;
+          localStorage.setItem(k, JSON.stringify(data));
+        } catch (e) {}
+      }
+      localStorage.setItem(FLAG, "1");
+    } catch (e) {}
+  })();
+
   const STORAGE_SESSION = "dub-guest-session";
   const STORAGE_USER_PREFIX = "dub-guest-user:";
   const STORAGE_PENDING_DINEIN = "dub-guest-pending-dinein";
@@ -145,6 +194,13 @@
       yandexNotLinked: "Яндекс ID не привязан",
       linkYandex: "привязать Яндекс ID",
       logout: "выйти",
+      termsTitle: "Условия доставки и отмены",
+      termsDeliveryLabel: "Доставка",
+      termsDeliveryText: "заказ до 1 500 ₽ — 500 ₽ (включается в чек); от 1 500 ₽ — бесплатно. Самовывоз с ул. Северная, 85 — бесплатно.",
+      termsPayLabel: "Оплата и чек",
+      termsPayText: "онлайн через Яндекс Пэй (карта или СБП), электронный чек по 54-ФЗ формируется автоматически.",
+      termsCancelLabel: "Отмена и возврат",
+      termsCancelText: "если заказ отменён рестораном или вы обратились до начала приготовления, оплата возвращается на карту / счёт СБП в ближайшее время. Вопросы по заказу: ",
       signedViaYandex: "вход через Яндекс ID",
       minShort: "мин",
       dinein: "в зале",
@@ -269,6 +325,13 @@
       yandexNotLinked: "Yandex ID not linked",
       linkYandex: "link Yandex ID",
       logout: "sign out",
+      termsTitle: "Delivery & Cancellation Terms",
+      termsDeliveryLabel: "Delivery",
+      termsDeliveryText: "orders under 1 500 ₽ — 500 ₽ (included in the receipt); from 1 500 ₽ — free. Pickup from ul. Severnaya, 85 — free.",
+      termsPayLabel: "Payment & receipt",
+      termsPayText: "online via Yandex Pay (card or SBP); an electronic 54-FZ receipt is issued automatically.",
+      termsCancelLabel: "Cancellation & refund",
+      termsCancelText: "if the restaurant cancels the order, or you contact us before cooking starts, the payment is refunded to your card / SBP account shortly. Order questions: ",
       signedViaYandex: "signed in with Yandex ID",
       minShort: "min",
       dinein: "dine-in",
@@ -393,6 +456,13 @@
       yandexNotLinked: "未绑定 Yandex ID",
       linkYandex: "绑定 Yandex ID",
       logout: "退出登录",
+      termsTitle: "配送与取消说明",
+      termsDeliveryLabel: "配送",
+      termsDeliveryText: "订单 1 500 ₽ 以下 — 500 ₽（计入账单）；满 1 500 ₽ 免运费。到店自取（ул. Северная, 85）免费。",
+      termsPayLabel: "付款与票据",
+      termsPayText: "通过 Yandex Pay 在线支付（银行卡或 SBP），依法（54-ФЗ）自动生成电子收据。",
+      termsCancelLabel: "取消与退款",
+      termsCancelText: "若餐厅取消订单，或您在开始烹饪前联系我们，款项将尽快退回银行卡 / SBP 账户。订单咨询：",
       signedViaYandex: "通过 Yandex ID 登录",
       minShort: "分钟",
       dinein: "堂食",
@@ -955,7 +1025,28 @@
       for (const o of targets.slice(0, 20)) {
         try {
           const res = await fetch("/api/public/orders/" + encodeURIComponent(o.orderId) + "?t=" + encodeURIComponent(o.token), { cache: "no-store", credentials: "same-origin" });
-          if (res.status === 404) continue;
+          let gone404 = false;
+          if (res.status === 404) {
+            // Only the API's own JSON 404 means the order is gone; the proxy sometimes returns an HTML 404.
+            try {
+              const ej = await res.clone().json();
+              gone404 = Boolean(ej && typeof ej === "object" && ej.error);
+            } catch (e) { gone404 = false; }
+          }
+          if (gone404) {
+            // Order no longer exists on the server (e.g. test orders were deleted): drop the local copy.
+            const gone = String(o.orderId);
+            acc.orders = (acc.orders || []).filter((x) => String(x.orderId) !== gone);
+            if (acc.activeOrder && String(acc.activeOrder.orderId) === gone) acc.activeOrder = null;
+            const rest = readGuestOrders().filter((x) => String(x.orderId) !== gone);
+            writeGuestOrders(rest);
+            const ptr = readLivePointer();
+            if (ptr && ptr.orderId === gone) {
+              try { localStorage.removeItem(STORAGE_LIVE_ORDER); } catch {}
+            }
+            changed = true;
+            continue;
+          }
           if (!res.ok) continue;
           const d = await res.json();
           if (!d || !d.orderId) continue;
@@ -1336,6 +1427,24 @@
       "</section>" +
       '<section class="acc-sec">' +
       '<button type="button" class="acc-btn acc-btn--danger" data-acc-logout>' + esc(t("logout")) + "</button>" +
+      "</section>" +
+      renderGuestTerms()
+    );
+  }
+
+  function renderGuestTerms() {
+    const phone = "+7 (4162) 36-66-66";
+    const rows = [
+      [t("termsDeliveryLabel"), esc(t("termsDeliveryText"))],
+      [t("termsPayLabel"), esc(t("termsPayText"))],
+      [t("termsCancelLabel"), esc(t("termsCancelText")) + '<a class="acc-terms__phone" href="tel:+74162366666">' + phone + "</a>"],
+    ];
+    return (
+      '<section class="acc-sec acc-terms" aria-label="' + esc(t("termsTitle")) + '">' +
+      '<h3 class="acc-terms__title">' + esc(t("termsTitle")) + "</h3>" +
+      '<ul class="acc-terms__list">' +
+      rows.map(([label, text]) => '<li class="acc-terms__item"><span class="acc-terms__label">' + esc(label) + "</span> " + text + "</li>").join("") +
+      "</ul>" +
       "</section>"
     );
   }
@@ -1368,6 +1477,69 @@
     else body = renderActiveTab();
 
     const scrollTop = ov.querySelector(".acc-body")?.scrollTop || 0;
+    const panel = ov.querySelector(".acc-panel");
+    // Panel already on screen: update it in place. Rebuilding the overlay with innerHTML
+    // recreates .acc-panel and restarts its slide-in / slide-up animation, which made the
+    // whole cabinet jump on every tab switch (and on the 5 s live-status refresh).
+    if (panel && !ov.hidden) {
+      const sub = panel.querySelector(".acc-sub");
+      if (sub) sub.textContent = logged ? t("subUser")(displayPersonName(acc.profile.name || "")) : t("subGuest");
+      const actions = panel.querySelector(".acc-bar__actions");
+      if (actions) {
+        const logoutBtn = actions.querySelector("[data-acc-logout]");
+        if (logged && !logoutBtn) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "acc-logout";
+          b.setAttribute("data-acc-logout", "");
+          b.textContent = t("logout");
+          actions.insertBefore(b, actions.firstChild);
+        } else if (!logged && logoutBtn) {
+          logoutBtn.remove();
+        } else if (logoutBtn) {
+          logoutBtn.textContent = t("logout");
+        }
+      }
+      let tabsEl = panel.querySelector(".acc-tabs");
+      const bodyEl0 = panel.querySelector(".acc-body");
+      if (logged && !tabsEl && bodyEl0) {
+        tabsEl = document.createElement("div");
+        tabsEl.className = "acc-tabs";
+        tabsEl.setAttribute("role", "tablist");
+        panel.insertBefore(tabsEl, bodyEl0);
+      } else if (!logged && tabsEl) {
+        tabsEl.remove();
+        tabsEl = null;
+      }
+      if (tabsEl) {
+        const existing = [...tabsEl.querySelectorAll(".acc-tab")];
+        const same = existing.length === tabs.length && existing.every((b, i) => b.dataset.accTab === tabs[i][0]);
+        if (!same) {
+          tabsEl.innerHTML = tabs
+            .map(([id, label]) => '<button type="button" role="tab" class="acc-tab" data-acc-tab="' + id + '">' + esc(label) + "</button>")
+            .join("");
+        }
+        tabsEl.querySelectorAll(".acc-tab").forEach((b, i) => {
+          const on = b.dataset.accTab === acc.tab;
+          b.classList.toggle("is--active", on);
+          b.setAttribute("aria-selected", String(on));
+          if (tabs[i] && b.textContent !== tabs[i][1]) b.textContent = tabs[i][1];
+        });
+      }
+      if (bodyEl0 && bodyEl0.innerHTML !== body) {
+        bodyEl0.innerHTML = body;
+        if (ui.tabSwap) {
+          bodyEl0.classList.remove("is--tab-swap");
+          void bodyEl0.offsetWidth;
+          bodyEl0.classList.add("is--tab-swap");
+        }
+      }
+      if (bodyEl0) bodyEl0.scrollTop = scrollTop;
+      ui.tabSwap = false;
+      document.body.classList.add("is--acc-open");
+      return;
+    }
+    ui.tabSwap = false;
     ov.innerHTML =
       '<div class="acc-dim" data-acc-close></div>' +
       '<aside class="acc-panel" role="dialog" aria-modal="true" aria-label="' + esc(t("title")) + '">' +
@@ -1932,6 +2104,7 @@
         saveState();
         const body = document.querySelector("#acc-overlay .acc-body");
         if (body) body.scrollTop = 0;
+        ui.tabSwap = true;
         render();
         return;
       }
