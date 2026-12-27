@@ -18,12 +18,32 @@
     '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-11a6 6 0 1 1 12 0c0 5.7-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>';
 
   /* Delivery ordering is paused until Yandex Delivery and Yandex Pay are connected. */
-  const DELIVERY_ORDERING_PAUSED = true;
+  /* Delivery ordering follows the live switch in the admin (/admin on dubrest.ru).
+     Paused (safe default) until GET /api/public/delivery-status answers enabled: true. */
+  let DELIVERY_ORDERING_PAUSED = true;
+  const API_BASE = ""; // same origin: https://dubrest.ru and https://www.dubrest.ru
+  const LIVE_STATUS_POLL_MS = 5000;
+  const DELIVERY_FLAG_POLL_MS = 30000;
+  const STORAGE_LIVE_ORDER = "dub-delivery-live-order";
 
   const I18N = {
     ru: {
       serviceUnavailable: "Сервис временно недоступен",
       goToDelivery: "Перейти к доставке",
+      guestNameLabel: "имя",
+      guestNamePlaceholder: "Как к вам обращаться",
+      guestPhoneLabel: "телефон",
+      guestPhonePlaceholder: "+7 (___) ___-__-__",
+      guestFieldsRequired: "Укажите имя и телефон",
+      orderSendFailed: "Не удалось оформить заказ, попробуйте ещё раз",
+      paymentLinkFailed: "Заказ создан, но страница оплаты не открылась",
+      liveOrderTitle: "Ваш заказ",
+      livePayment: "Оплата",
+      liveTotal: "Сумма",
+      liveDetails: "подробнее",
+      liveClose: "Скрыть",
+      livePayPending: "Ожидает оплаты",
+      livePayPaid: "Оплачен",
       dinein: "в зале",
       delivery: "доставка",
       cart: "корзина",
@@ -105,6 +125,20 @@
     en: {
       serviceUnavailable: "Service is temporarily unavailable",
       goToDelivery: "Go to delivery",
+      guestNameLabel: "name",
+      guestNamePlaceholder: "Your name",
+      guestPhoneLabel: "phone",
+      guestPhonePlaceholder: "+7 (___) ___-__-__",
+      guestFieldsRequired: "Please enter your name and phone",
+      orderSendFailed: "Could not place the order, please try again",
+      paymentLinkFailed: "Order created, but the payment page did not open",
+      liveOrderTitle: "Your order",
+      livePayment: "Payment",
+      liveTotal: "Total",
+      liveDetails: "details",
+      liveClose: "Hide",
+      livePayPending: "Awaiting payment",
+      livePayPaid: "Paid",
       dinein: "dine-in",
       delivery: "delivery",
       cart: "cart",
@@ -180,6 +214,20 @@
     ch: {
       serviceUnavailable: "服务暂时不可用",
       goToDelivery: "前往外送",
+      guestNameLabel: "姓名",
+      guestNamePlaceholder: "您的称呼",
+      guestPhoneLabel: "电话",
+      guestPhonePlaceholder: "+7 (___) ___-__-__",
+      guestFieldsRequired: "请填写姓名和电话",
+      orderSendFailed: "下单失败，请重试",
+      paymentLinkFailed: "订单已创建，但支付页面未能打开",
+      liveOrderTitle: "您的订单",
+      livePayment: "支付",
+      liveTotal: "金额",
+      liveDetails: "详情",
+      liveClose: "隐藏",
+      livePayPending: "等待支付",
+      livePayPaid: "已支付",
       dinein: "堂食",
       delivery: "外卖配送",
       cart: "购物车",
@@ -968,7 +1016,24 @@
         '<div class="dlv-calc__price">' + esc(t("free")) + "</div>" +
         "</div>";
 
-    const canSubmit = stats.count > 0 && (!isCourier || addrValid);
+    const guestOk =
+      DELIVERY_ORDERING_PAUSED ||
+      (String(dlv.draft.name || "").trim().length >= 1 && String(dlv.draft.phone || "").replace(/\D/g, "").length >= 10);
+    const canSubmit = stats.count > 0 && (!isCourier || addrValid) && guestOk;
+    const guestFieldsHtml = DELIVERY_ORDERING_PAUSED
+      ? ""
+      : '<section class="dlv-sec dlv-sec--guest">' +
+        '<div class="dlv-guest">' +
+        '<div class="dlv-field">' +
+        '<label class="dlv-label" for="dlv-name-input">' + esc(t("guestNameLabel")) + "</label>" +
+        '<input id="dlv-name-input" class="dlv-input" type="text" autocomplete="name" data-dlv-field="name" value="' + esc(dlv.draft.name || "") + '" placeholder="' + esc(t("guestNamePlaceholder")) + '">' +
+        "</div>" +
+        '<div class="dlv-field">' +
+        '<label class="dlv-label" for="dlv-phone-input">' + esc(t("guestPhoneLabel")) + "</label>" +
+        '<input id="dlv-phone-input" class="dlv-input" type="tel" autocomplete="tel" inputmode="tel" data-dlv-field="phone" value="' + esc(dlv.draft.phone || "") + '" placeholder="' + esc(t("guestPhonePlaceholder")) + '">' +
+        "</div>" +
+        "</div>" +
+        "</section>";
 
     ov.innerHTML =
       '<div class="dlv-dim" data-dlv-close-checkout></div>' +
@@ -1021,7 +1086,8 @@
           "</button>" +
           "</div>" +
           deliveryDetailHtml +
-          "</section>"
+          "</section>" +
+          guestFieldsHtml
         : "") +
       "</div>" +
       (stats.count > 0
@@ -1188,6 +1254,7 @@
     mountCards();
     renderDrawer();
     renderStatus();
+    renderLiveCard();
   }
 
   function scheduleSync() {
@@ -1242,11 +1309,293 @@
     syncAll();
   }
 
+
+  /* ---------- Live link with the orders backend (same origin: /api/*) ---------- */
+  const live = {
+    order: loadLiveOrder(), // { orderId, token }
+    data: null,
+    hidden: false,
+    statusTimer: null,
+    flagTimer: null,
+    submitting: false,
+  };
+
+  function loadLiveOrder() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_LIVE_ORDER) || "null");
+      if (raw && raw.orderId && raw.token) return { orderId: String(raw.orderId), token: String(raw.token) };
+    } catch {}
+    return null;
+  }
+
+  function saveLiveOrder() {
+    try {
+      if (live.order) localStorage.setItem(STORAGE_LIVE_ORDER, JSON.stringify(live.order));
+      else localStorage.removeItem(STORAGE_LIVE_ORDER);
+    } catch {}
+  }
+
+  async function apiJson(path, opts) {
+    const res = await fetch(API_BASE + path, Object.assign({ cache: "no-store", credentials: "same-origin" }, opts || {}));
+    let body = null;
+    try { body = await res.json(); } catch { body = null; }
+    return { ok: res.ok, status: res.status, body };
+  }
+
+  async function refreshDeliveryFlag() {
+    let enabled = false;
+    try {
+      const r = await apiJson("/api/public/delivery-status");
+      enabled = !!(r.ok && r.body && r.body.enabled === true);
+    } catch {
+      enabled = false; // network error -> safe fallback: ordering stays closed
+    }
+    const paused = !enabled;
+    if (paused !== DELIVERY_ORDERING_PAUSED) {
+      DELIVERY_ORDERING_PAUSED = paused;
+      syncAll();
+    }
+  }
+
+  function startDeliveryFlagPolling() {
+    refreshDeliveryFlag();
+    clearInterval(live.flagTimer);
+    live.flagTimer = setInterval(refreshDeliveryFlag, DELIVERY_FLAG_POLL_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshDeliveryFlag();
+    });
+  }
+
+  function readOrderFromUrl() {
+    try {
+      const qs = new URLSearchParams(location.search);
+      const orderId = qs.get("order");
+      if (!orderId) return;
+      const token = qs.get("t") || qs.get("token") || (live.order && live.order.orderId === orderId ? live.order.token : "");
+      if (token) {
+        live.order = { orderId, token };
+        saveLiveOrder();
+        live.hidden = false;
+      }
+      // Clean the address bar, keep hash route (#/kitchen ...)
+      qs.delete("order");
+      qs.delete("t");
+      qs.delete("token");
+      const rest = qs.toString();
+      history.replaceState(null, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
+    } catch {}
+  }
+
+  function liveStatusText(data) {
+    if (!data) return "";
+    const l = currentLang();
+    return (data.statusTexts && data.statusTexts[l]) || data.statusText || data.status || "";
+  }
+
+  function livePaymentText(data) {
+    if (!data) return "";
+    if (data.paymentStatus === "paid") return t("livePayPaid");
+    if (data.paymentStatus === "pending") return t("livePayPending");
+    return data.paymentStatusText || data.paymentStatus || "";
+  }
+
+  const LIVE_STEPS = ["new", "accepted", "cooking", "courier", "delivered"];
+
+  function renderLiveCard() {
+    let el = document.getElementById("dlv-live-order");
+    if (!live.order || live.hidden || !live.data) {
+      if (el) el.remove();
+      return;
+    }
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "dlv-live-order";
+      el.className = "dlv-live-order";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      document.body.appendChild(el);
+    }
+    const d = live.data;
+    const status = d.status;
+    const idx = LIVE_STEPS.indexOf(status);
+    const stepsHtml =
+      status === "canceled"
+        ? ""
+        : '<ol class="dlv-live-order__steps" aria-hidden="true">' +
+          LIVE_STEPS.map((s, i) => '<li class="' + (i < idx ? "is--done" : i === idx ? "is--current" : "") + '"></li>').join("") +
+          "</ol>";
+    const items = (d.items || [])
+      .map((it) => {
+        const dish = dlv.dishesById.get(it.id);
+        const name = dish ? localizedDishName(dish) : it.name;
+        return '<div class="dlv-live-order__item"><span>' + esc(name) + "</span><span>× " + esc(it.qty) + "</span><span>" + esc(formatRub(it.lineTotal)) + "</span></div>";
+      })
+      .join("");
+    const html =
+      '<div class="dlv-live-order__head">' +
+      '<span class="dlv-live-order__eyebrow">' + esc(t("liveOrderTitle")) + " " + esc(d.number || d.orderId) + "</span>" +
+      '<button type="button" class="dlv-live-order__close" data-dlv-live-close aria-label="' + esc(t("liveClose")) + '">×</button>' +
+      "</div>" +
+      '<div class="dlv-live-order__status' + (status === "canceled" ? " is--canceled" : "") + '" data-dlv-live-status="' + esc(status) + '">' +
+      '<span class="dlv-live-order__dot" aria-hidden="true"></span><span>' + esc(liveStatusText(d)) + "</span></div>" +
+      stepsHtml +
+      '<div class="dlv-live-order__meta">' +
+      "<span>" + esc(t("livePayment")) + ": " + esc(livePaymentText(d)) + "</span>" +
+      "<span>" + esc(t("liveTotal")) + ": " + esc(formatRub(d.total)) + "</span>" +
+      "</div>" +
+      (items ? '<div class="dlv-live-order__items"' + (live.expanded ? "" : " hidden") + ">" + items + "</div>" : "") +
+      (items
+        ? '<button type="button" class="dlv-live-order__more" data-dlv-live-more>' + esc(t("liveDetails")) + "</button>"
+        : "");
+    if (el.dataset.sig !== html) {
+      el.innerHTML = html;
+      el.dataset.sig = html;
+    }
+  }
+
+  async function pollLiveOrder() {
+    if (!live.order) return;
+    try {
+      const r = await apiJson(
+        "/api/public/orders/" + encodeURIComponent(live.order.orderId) + "?t=" + encodeURIComponent(live.order.token)
+      );
+      if (r.status === 404) {
+        live.order = null;
+        live.data = null;
+        saveLiveOrder();
+        renderLiveCard();
+        return;
+      }
+      if (r.ok && r.body && r.body.orderId) {
+        live.data = r.body;
+        renderLiveCard();
+        if (r.body.final) {
+          // Final state stays visible, but stop polling to save requests.
+          clearInterval(live.statusTimer);
+          live.statusTimer = null;
+        }
+      }
+    } catch {}
+  }
+
+  function startLiveOrderPolling() {
+    clearInterval(live.statusTimer);
+    live.statusTimer = null;
+    if (!live.order) return;
+    pollLiveOrder();
+    live.statusTimer = setInterval(pollLiveOrder, LIVE_STATUS_POLL_MS);
+  }
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (e.target.closest("[data-dlv-live-close]")) {
+        e.preventDefault();
+        live.hidden = true;
+        renderLiveCard();
+        return;
+      }
+      if (e.target.closest("[data-dlv-live-more]")) {
+        e.preventDefault();
+        live.expanded = !live.expanded;
+        renderLiveCard();
+        return;
+      }
+      if (e.target.closest("[data-dlv-open-checkout], #cart-link, #cart-link-bar")) {
+        refreshDeliveryFlag();
+      }
+    },
+    true
+  );
+
+  async function submitLiveOrder() {
+    if (live.submitting) return;
+    const stats = cartStats();
+    if (stats.count === 0) return;
+    const isCourier = dlv.draft.deliveryType === "courier";
+    if (isCourier && String(dlv.draft.address || "").trim().length < 4) return;
+    if (String(dlv.draft.name || "").trim().length < 1 || String(dlv.draft.phone || "").replace(/\D/g, "").length < 10) {
+      dlvToast(t("guestFieldsRequired"));
+      return;
+    }
+    const payload = {
+      items: stats.items.map((x) => ({
+        id: x.id,
+        name: x.dish.name,
+        photo: x.dish.photo || "",
+        qty: x.qty,
+        price: x.price,
+        lineTotal: x.lineTotal,
+      })),
+      count: stats.count,
+      subtotal: stats.subtotal,
+      fee: stats.fee,
+      total: stats.total,
+      cutlery: dlv.draft.cutlery,
+      comment: dlv.draft.comment,
+      deliveryType: dlv.draft.deliveryType,
+      address: isCourier ? dlv.draft.address : "",
+      paymentMethod: dlv.draft.paymentMethod,
+      name: String(dlv.draft.name || "").trim(),
+      phone: String(dlv.draft.phone || "").trim(),
+      lang: currentLang(),
+    };
+    live.submitting = true;
+    const btn = document.querySelector("[data-dlv-submit]");
+    if (btn) btn.disabled = true;
+    try {
+      const r = await apiJson("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (r.status === 503) {
+        DELIVERY_ORDERING_PAUSED = true;
+        syncAll();
+        dlvToast(t("serviceUnavailable"));
+        return;
+      }
+      if (!r.ok || !r.body || !r.body.orderId) {
+        dlvToast((r.body && r.body.message) || t("orderSendFailed"));
+        return;
+      }
+      const token = r.body.trackingToken || r.body.guestToken;
+      live.order = { orderId: r.body.orderId, token };
+      live.data = null;
+      live.hidden = false;
+      saveLiveOrder();
+      dlv.cart = {};
+      saveCart();
+      if (r.body.paymentUrl) {
+        location.href = r.body.paymentUrl;
+        return;
+      }
+      dlv.drawerOpen = false;
+      syncAll();
+      dlvToast(t("paymentLinkFailed"));
+      startLiveOrderPolling();
+    } catch (err) {
+      console.error("[dubrovsky-delivery] checkout failed:", err);
+      dlvToast(t("orderSendFailed"));
+    } finally {
+      live.submitting = false;
+      const b = document.querySelector("[data-dlv-submit]");
+      if (b && !DELIVERY_ORDERING_PAUSED) b.disabled = false;
+    }
+  }
+
+  function startLiveLink() {
+    readOrderFromUrl();
+    startDeliveryFlagPolling();
+    startLiveOrderPolling();
+  }
+
   async function submitOrder() {
     if (DELIVERY_ORDERING_PAUSED) {
       dlvToast(t("serviceUnavailable"));
       return;
     }
+    return submitLiveOrder();
     const stats = cartStats();
     if (stats.count === 0) return;
     const payload = {
@@ -1462,6 +1811,15 @@
     if (!field) return;
     dlv.draft[field] = e.target.value;
     saveDraft();
+    if (field === "name" || field === "phone") {
+      const submitEl = document.querySelector("[data-dlv-submit]");
+      if (submitEl) {
+        const isCourierNow = dlv.draft.deliveryType === "courier";
+        const addrOk = String(dlv.draft.address || "").trim().length >= 4;
+        const gOk = String(dlv.draft.name || "").trim().length >= 1 && String(dlv.draft.phone || "").replace(/\D/g, "").length >= 10;
+        submitEl.disabled = !(cartStats().count > 0 && (!isCourierNow || addrOk) && gOk);
+      }
+    }
     if (field === "address") {
       clearTimeout(addrTimer);
       addrTimer = setTimeout(() => {
@@ -1555,9 +1913,11 @@
     document.addEventListener("DOMContentLoaded", () => {
       startObserver();
       loadMenuData();
+      startLiveLink();
     });
   } else {
     startObserver();
     loadMenuData();
+    startLiveLink();
   }
 })();
