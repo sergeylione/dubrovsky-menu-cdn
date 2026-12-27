@@ -99,7 +99,7 @@ const ICONS = {
 const state = {
   data: null,
   i18n: null,
-  lang: localStorage.getItem("dub-menu-lang") || "ru",
+  lang: readStoredLang(),
   layout: "list",
   category: null,
   group: null,
@@ -256,6 +256,25 @@ function parseRoute() {
     return { page: "dish", id: decodeURIComponent(head.slice(1).join("/")) };
   }
   return { page: "home" };
+}
+
+function readStoredLang() {
+  // dubrest.ru (main site) stores the visitor language in localStorage "dubrovsky-lang".
+  // The menu follows it, so the language chosen on the main site carries over to /menu.
+  try {
+    const site = localStorage.getItem("dubrovsky-lang");
+    if (site === "ru" || site === "en" || site === "ch") return site;
+    return localStorage.getItem("dub-menu-lang") || "ru";
+  } catch (e) {
+    return "ru";
+  }
+}
+
+function storeLang(value) {
+  try {
+    localStorage.setItem("dub-menu-lang", value);
+    localStorage.setItem("dubrovsky-lang", value);
+  } catch (e) {}
 }
 
 function lang() {
@@ -918,15 +937,34 @@ function phoneHomeHtml() {
       + '</a>';
   }).join("");
   return '<div class="dub-phone-home">'
+    + '<div class="dub-phone-home__top">'
     + '<a href="/" class="dub-phone-home__crest" aria-label="Дубровский">' + heroLogo() + '</a>'
+    + langSwitchHtml("dub-lang--home")
+    + '</div>'
     + '<div class="dub-phone-home__bands">' + bands + '</div>'
     + '</div>';
 }
 
+function langSwitchHtml(extraClass) {
+  const current = lang();
+  const btn = (code, label) =>
+    '<button type="button" class="dub-lang__btn' + (current === code ? " is--active" : "") + '" data-lang="' + code + '" aria-pressed="' + (current === code ? "true" : "false") + '">' + label + "</button>";
+  return '<div class="dub-lang' + (extraClass ? " " + extraClass : "") + '" role="group" aria-label="RU / EN / CH">'
+    + btn("ru", "RU")
+    + '<span class="dub-lang__sep" aria-hidden="true">/</span>'
+    + btn("en", "EN")
+    + '<span class="dub-lang__sep" aria-hidden="true">/</span>'
+    + btn("ch", "CH")
+    + "</div>";
+}
+
 function mobileBrandHeaderHtml() {
-  // Compact phone header: official calligraphic "Дубровский" wordmark (mask of sig PNG, no portrait).
-  // Same target as the desktop sidebar logo (href="/" -> main site page).
-  return '<a href="/" class="dub-mobile-brand" aria-label="Дубровский"><span class="dub-mobile-brand__sig" aria-hidden="true"></span></a>';
+  // Compact phone header: official calligraphic "Дубровский" wordmark (mask of sig PNG, no portrait), centred,
+  // with the working RU / EN / CH switch on the right. Logo target = desktop sidebar logo (href="/" -> main site).
+  return '<div class="dub-mobile-brand">'
+    + '<a href="/" class="dub-mobile-brand__logo" aria-label="' + ui("brand") + '"><span class="dub-mobile-brand__sig" aria-hidden="true"></span></a>'
+    + langSwitchHtml("dub-lang--header")
+    + "</div>";
 }
 
 function phoneOrderHtml() {
@@ -1192,9 +1230,9 @@ function wineTraits(dish) {
   return {
     facts: [
       [ui("wineFact"), dishName(dish)],
-      [ui("country"), dish.country || "—"],
+      [ui("country"), dish.country ? wineTerm(dish.country) : "—"],
       [ui("alcohol"), dish.alcohol || "—"],
-      [ui("grape"), dish.grape || "—"],
+      [ui("grape"), dish.grape ? wineTerm(dish.grape) : "—"],
     ],
     grades: [
       [ui("aroma"), textScore(text, [["аромат", 1], ["букет", 1], ["цветоч", 1]], 3), true],
@@ -1346,6 +1384,17 @@ function allergenLabel(value) {
   if (l === "ru") return raw;
   const hit = ALLERGEN_I18N[raw.toLowerCase()];
   return hit ? hit[l] : raw;
+}
+
+const WINE_TERMS = {"Австралия": {"en": "Australia", "ch": "澳大利亚"}, "Австрия": {"en": "Austria", "ch": "奥地利"}, "Аргентина": {"en": "Argentina", "ch": "阿根廷"}, "Беларусь": {"en": "Belarus", "ch": "白俄罗斯"}, "Великобритания": {"en": "United Kingdom", "ch": "英国"}, "Гватемала": {"en": "Guatemala", "ch": "危地马拉"}, "Германия": {"en": "Germany", "ch": "德国"}, "Грузия": {"en": "Georgia", "ch": "格鲁吉亚"}, "Доминикана": {"en": "Dominican Republic", "ch": "多米尼加"}, "Ирландия": {"en": "Ireland", "ch": "爱尔兰"}, "Испания": {"en": "Spain", "ch": "西班牙"}, "Италия": {"en": "Italy", "ch": "意大利"}, "Колумбия": {"en": "Colombia", "ch": "哥伦比亚"}, "Мексика": {"en": "Mexico", "ch": "墨西哥"}, "Новая Зеландия": {"en": "New Zealand", "ch": "新西兰"}, "Панама": {"en": "Panama", "ch": "巴拿马"}, "Португалия": {"en": "Portugal", "ch": "葡萄牙"}, "Россия": {"en": "Russia", "ch": "俄罗斯"}, "США": {"en": "USA", "ch": "美国"}, "Франция": {"en": "France", "ch": "法国"}, "Чили": {"en": "Chile", "ch": "智利"}, "Шампань (Франция)": {"en": "Champagne (France)", "ch": "香槟（法国）"}, "Шотландия": {"en": "Scotland", "ch": "苏格兰"}, "ЮАР": {"en": "South Africa", "ch": "南非"}, "Япония": {"en": "Japan", "ch": "日本"}, "Айрен": {"en": "Airén", "ch": "艾琳"}, "Александроули": {"en": "Alexandrouli", "ch": "亚历山德罗利"}, "Альбариньо": {"en": "Albariño", "ch": "阿尔巴利诺"}, "Вельшрислинг": {"en": "Welschriesling", "ch": "威尔施雷司令"}, "Вионье": {"en": "Viognier", "ch": "维欧尼"}, "Гарнача": {"en": "Garnacha", "ch": "歌海娜"}, "Гевюрцтраминер": {"en": "Gewürztraminer", "ch": "琼瑶浆"}, "Глера": {"en": "Glera", "ch": "格雷拉"}, "Гренаш": {"en": "Grenache", "ch": "歌海娜"}, "Грюнер Вельтлинер": {"en": "Grüner Veltliner", "ch": "绿维特利纳"}, "Зинфандель": {"en": "Zinfandel", "ch": "仙粉黛"}, "Каберне Совиньон": {"en": "Cabernet Sauvignon", "ch": "赤霞珠"}, "Каберне Фран": {"en": "Cabernet Franc", "ch": "品丽珠"}, "Канайоло": {"en": "Canaiolo", "ch": "卡奈奥罗"}, "Карменер": {"en": "Carménère", "ch": "佳美娜"}, "Кортезе": {"en": "Cortese", "ch": "科尔特泽"}, "Крахуна": {"en": "Krakhuna", "ch": "克拉胡纳"}, "Ламбруско Бьянко": {"en": "Lambrusco Bianco", "ch": "白朗布鲁斯科"}, "Лоурейру": {"en": "Loureiro", "ch": "劳雷罗"}, "Макабео": {"en": "Macabeo", "ch": "马卡贝奥"}, "Мальбек": {"en": "Malbec", "ch": "马尔贝克"}, "Мальвазия": {"en": "Malvasia", "ch": "玛尔维萨"}, "Мелон де Бургонь": {"en": "Melon de Bourgogne", "ch": "勃艮第香瓜"}, "Мерло": {"en": "Merlot", "ch": "梅洛"}, "Монастрель": {"en": "Monastrell", "ch": "慕合怀特"}, "Монтепульчано": {"en": "Montepulciano", "ch": "蒙帕塞诺"}, "Москатель Де Алехандрия": {"en": "Moscatel de Alejandría", "ch": "亚历山大麝香"}, "Москато Бьянко": {"en": "Moscato Bianco", "ch": "白麝香"}, "Москато Джалло": {"en": "Moscato Giallo", "ch": "黄麝香"}, "Муджуретули (купаж)": {"en": "Mujuretuli (blend)", "ch": "穆朱雷图利（混酿）"}, "Мурведр": {"en": "Mourvèdre", "ch": "慕合怀特"}, "Мускат": {"en": "Muscat", "ch": "麝香"}, "Мускателлер": {"en": "Muskateller", "ch": "麝香"}, "Неббиоло": {"en": "Nebbiolo", "ch": "内比奥罗"}, "Неро д'Авола": {"en": "Nero d'Avola", "ch": "黑珍珠"}, "Оксеруа": {"en": "Auxerrois", "ch": "欧塞瓦"}, "Парельяда": {"en": "Parellada", "ch": "帕雷利亚达"}, "Пино Блан": {"en": "Pinot Blanc", "ch": "白皮诺"}, "Пино Гри": {"en": "Pinot Gris", "ch": "灰皮诺"}, "Пино Гриджо": {"en": "Pinot Grigio", "ch": "灰皮诺"}, "Пино Менье": {"en": "Pinot Meunier", "ch": "莫尼耶皮诺"}, "Пино Неро": {"en": "Pinot Nero", "ch": "黑皮诺"}, "Пино Нуар": {"en": "Pinot Noir", "ch": "黑皮诺"}, "Пино Нуар (Шпетбургундер)": {"en": "Pinot Noir (Spätburgunder)", "ch": "黑皮诺（Spätburgunder）"}, "Пинотаж": {"en": "Pinotage", "ch": "皮诺塔吉"}, "Примитиво": {"en": "Primitivo", "ch": "普米蒂沃"}, "Рейнрислинг": {"en": "Rheinriesling", "ch": "莱茵雷司令"}, "Рислинг": {"en": "Riesling", "ch": "雷司令"}, "Ркацители": {"en": "Rkatsiteli", "ch": "尔卡齐杰利"}, "Санджлвезе": {"en": "Sangiovese", "ch": "桑娇维塞"}, "Санджовезе": {"en": "Sangiovese", "ch": "桑娇维塞"}, "Саперави": {"en": "Saperavi", "ch": "萨别拉维"}, "Семийон": {"en": "Sémillon", "ch": "赛美蓉"}, "Синсо": {"en": "Cinsault", "ch": "神索"}, "Сира": {"en": "Syrah", "ch": "西拉"}, "Совиньон Блан": {"en": "Sauvignon Blanc", "ch": "长相思"}, "Темпранильо": {"en": "Tempranillo", "ch": "丹魄"}, "Тина рориш": {"en": "Tinta Roriz", "ch": "罗丽红"}, "Торронтес": {"en": "Torrontés", "ch": "托伦特斯"}, "Тражадура": {"en": "Trajadura", "ch": "特拉贾杜拉"}, "Треббьяно": {"en": "Trebbiano", "ch": "特雷比奥罗"}, "Трепат": {"en": "Trepat", "ch": "特雷帕特"}, "Турига насьональ": {"en": "Touriga Nacional", "ch": "国产多瑞加"}, "Цвайгельт": {"en": "Zweigelt", "ch": "茨威格"}, "Цитронный Магарача": {"en": "Citronny Magaracha", "ch": "马加拉恰柠檬香"}, "Цицка": {"en": "Tsitska", "ch": "齐茨卡"}, "Шардоне": {"en": "Chardonnay", "ch": "霞多丽"}, "Шарелло": {"en": "Xarel·lo", "ch": "哈雷罗"}, "Шенен Блан": {"en": "Chenin Blanc", "ch": "白诗南"}, "Шираз": {"en": "Shiraz", "ch": "设拉子"}};
+
+function wineTerm(value) {
+  const raw = String(value || "").trim();
+  const l = lang();
+  if (l === "ru" || !raw) return raw;
+  if (WINE_TERMS[raw]) return WINE_TERMS[raw][l];
+  // Blends: translate each grape, keep the original separators.
+  return raw.split(/(\s*[,/]\s*)/).map((part) => (WINE_TERMS[part.trim()] ? WINE_TERMS[part.trim()][l] : part)).join("");
 }
 
 function localizeUnits(value) {
@@ -1652,7 +1701,7 @@ function bindChrome() {
       e.preventDefault();
       if (state.animating || btn.dataset.lang === state.lang) return;
       state.lang = btn.dataset.lang;
-      localStorage.setItem("dub-menu-lang", state.lang);
+      storeLang(state.lang);
       document.documentElement.lang = state.lang === "ch" ? "zh" : state.lang;
       fadeSwap(() => render());
     });
@@ -2183,6 +2232,16 @@ function go(url, instant = false) {
 }
 
 document.addEventListener("click", (e) => {
+  const langBtn = e.target.closest(".dub-lang [data-lang]");
+  if (langBtn) {
+    e.preventDefault();
+    const next = langBtn.dataset.lang;
+    if (state.animating || next === lang() || !["ru", "en", "ch"].includes(next)) return;
+    state.lang = next;
+    storeLang(next);
+    fadeSwap(() => render());
+    return;
+  }
   const qtyBtn = e.target.closest("[data-qty]");
   if (qtyBtn?.closest(".card__add-counter")) {
     e.preventDefault();

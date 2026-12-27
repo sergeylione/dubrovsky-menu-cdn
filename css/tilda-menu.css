@@ -12791,3 +12791,117 @@ body:has(.dub-qr-menu) {
     min-height: 140px !important;
   }
 }
+
+/* ===== ca21: phone language switch RU / EN / CH (home top-right + compact header right), centred wordmark ===== */
+.dub-lang {
+  display: none;
+}
+@media screen and (max-width: 767px) {
+  .dub-lang {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    line-height: 1;
+    color: inherit;
+  }
+  .dub-lang__btn {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    background: transparent;
+    margin: 0;
+    padding: 0 5px;
+    min-width: 28px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Munterra, "Cstm xprmntl 01", sans-serif;
+    font-size: 12.5px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    color: inherit;
+    opacity: 0.55;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.2s ease, opacity 0.2s ease, text-shadow 0.2s ease;
+  }
+  .dub-lang__btn.is--active {
+    opacity: 1;
+    color: #C6A443;
+  }
+  .dub-lang__btn:hover,
+  .dub-lang__btn:focus-visible,
+  .dub-lang__btn:active {
+    opacity: 1;
+    color: #C6A443;
+    text-shadow: 0 0 6px rgba(198, 164, 67, 0.75), 0 0 14px rgba(198, 164, 67, 0.45);
+    outline: none;
+  }
+  .dub-lang__sep {
+    display: inline-flex;
+    align-items: center;
+    font-family: Munterra, sans-serif;
+    font-size: 12px;
+    line-height: 1;
+    color: inherit;
+    opacity: 0.35;
+    padding: 0;
+    pointer-events: none;
+  }
+
+  /* Compact header: wordmark dead centre, switch vertically centred on the right. */
+  .dub-qr-menu .dub-mobile-brand,
+  #app .dub-mobile-brand,
+  .dub-mobile-brand {
+    position: sticky;
+    justify-content: center;
+  }
+  .dub-mobile-brand__logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: inherit;
+    text-decoration: none;
+    line-height: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dub-mobile-brand__logo:hover .dub-mobile-brand__sig,
+  .dub-mobile-brand__logo:focus-visible .dub-mobile-brand__sig,
+  .dub-mobile-brand__logo:active .dub-mobile-brand__sig {
+    background-color: #C6A443;
+  }
+  .dub-lang--header {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 36px;
+  }
+  .dub-lang--header .dub-lang__btn {
+    padding: 0 4px;
+    min-width: 26px;
+  }
+
+  /* Phone home: cream top area, switch in the top-right corner, full logo stays centred. */
+  .dub-phone-home__top {
+    position: relative;
+    display: block;
+    width: 100%;
+    flex: 0 0 auto;
+    background: #F1E9DA;
+  }
+  .dub-lang--home {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    height: 36px;
+    color: #131312;
+    z-index: 3;
+  }
+}
