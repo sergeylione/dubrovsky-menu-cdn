@@ -572,7 +572,15 @@ function setSurfaceTransitions(enabled) {
 
 function paintDishSurfaces(bg, arch) {
   const page = dishPage();
-  if (page) page.style.backgroundColor = bg;
+  if (page) {
+    page.style.backgroundColor = bg;
+    page.style.setProperty("--dub-dish-bg", bg);
+  }
+  const mobBar = page?.querySelector(".dlv-mobile-bar");
+  if (mobBar) {
+    mobBar.style.setProperty("--dub-dish-bg", bg);
+    mobBar.style.backgroundColor = bg;
+  }
   const navbar = page?.querySelector(".navbar");
   if (navbar) navbar.style.backgroundColor = bg;
   const center = document.querySelector(".card__center-align");
@@ -655,6 +663,12 @@ function applyWinePalette(dish) {
   if (dish?.section === "kitchen") page.style.setProperty("--kitchen-arch-bg", colors.arch);
   else page.style.removeProperty("--kitchen-arch-bg");
   document.body.style.backgroundColor = colors.bg;
+  page.style.setProperty("--dub-dish-bg", colors.bg);
+  const paletteMobBar = page.querySelector(".dlv-mobile-bar");
+  if (paletteMobBar) {
+    paletteMobBar.style.setProperty("--dub-dish-bg", colors.bg);
+    paletteMobBar.style.backgroundColor = colors.bg;
+  }
   const center = document.querySelector(".card__center-align");
   if (center) {
     const archColor = dish?.section === "kitchen" ? colors.arch : kitchenArchShade(studioBg(dish, "detail"), palette.theme === "dark");

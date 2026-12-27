@@ -2528,24 +2528,6 @@ body:has(#app) .dub-order.dub-order--drawer,
   }
 }
 
-/* ===== ca44: карточка блюда на телефоне — панель «в зале / доставка · корзина · кабинет»
-   получает адаптивный градиент цвета фона текущей страницы/категории, растворяющийся вниз.
-   Фото блюда остаётся на своём месте; при прокрутке оно уходит под панель, но кнопки читаются. ===== */
-@media screen and (max-width: 767px) {
-  .body--is-kitchen-page > .dlv-mobile-bar,
-  .body--is-bar-page > .dlv-mobile-bar,
-  .body--is-wine-page > .dlv-mobile-bar {
-    background: linear-gradient(
-      to bottom,
-      var(--dub-dish-bg, #131312) 0%,
-      var(--dub-dish-bg, #131312) 68%,
-      color-mix(in srgb, var(--dub-dish-bg, #131312) 0%, transparent) 100%
-    ) !important;
-    border-bottom-color: transparent !important;
-    padding-bottom: 22px !important;
-  }
-}
-
 /* ===== CA-47: .dlv-mobile-bar — ровно цвет шапки, без градиента, блюра и тёмной подложки ===== */
 .dlv-mobile-bar {
   backdrop-filter: none !important;
@@ -2560,10 +2542,11 @@ body:has(#app) .dub-order.dub-order--drawer,
   .body--is-kitchen-page > .dlv-mobile-bar,
   .body--is-bar-page > .dlv-mobile-bar,
   .body--is-wine-page > .dlv-mobile-bar {
-    background: var(--dub-dish-bg, #131312) !important;
+    background: var(--dub-dish-bg, inherit) !important;
     background-image: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     border-bottom: 0 !important;
+    padding-bottom: 10px !important;
   }
 }

@@ -1024,7 +1024,10 @@
         const c = getComputedStyle(el).backgroundColor;
         if (c && c !== "transparent" && !/^rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)$/.test(c)) { bg = c; break; }
       }
-      if (bg) dishBar.style.setProperty("--dub-dish-bg", bg);
+      if (bg) {
+        dishBar.style.setProperty("--dub-dish-bg", bg);
+        if (page && page.style) page.style.setProperty("--dub-dish-bg", bg);
+      }
     }
 
     // 3. Mobile floating bottom cart bar
