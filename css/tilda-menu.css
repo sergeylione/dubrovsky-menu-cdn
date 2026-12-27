@@ -13343,3 +13343,35 @@ body:has(#app) #app .dub-section-bar a.dub-section-bar__link.is--current,
     display: none !important;
   }
 }
+
+/* ===== CA-49: phone header — official logo (Pushkin head + calligraphic «Дубровский», no «РЕСТОБАР») =====
+   Phones only (<= 767px). Tablet and desktop keep the previous sidebar signature. */
+@media screen and (max-width: 767px) {
+  /* --dub-brand-h lives on the page wrapper so the pinned rows under the header (back link, RU/EN/CH, section bar) inherit it. */
+  .dub-qr-menu .dub-mobile-brand,
+  #app .dub-mobile-brand,
+  .dub-mobile-brand,
+  .body--is-categories,
+  .body--is-kitchen-page,
+  .body--is-bar-page,
+  .body--is-wine-page {
+    --dub-brand-h: 100px;
+  }
+  .dub-qr-menu .dub-mobile-brand .dub-mobile-brand__sig,
+  #app .dub-mobile-brand .dub-mobile-brand__sig,
+  .dub-mobile-brand .dub-mobile-brand__sig {
+    width: 156px;
+    height: 76.8px;
+    -webkit-mask: url("../brand/logo-portrait-no-restobar-white.svg") center / contain no-repeat;
+    mask: url("../brand/logo-portrait-no-restobar-white.svg") center / contain no-repeat;
+    transition: background-color 0.2s ease, filter 0.2s ease;
+  }
+  .dub-mobile-brand:hover .dub-mobile-brand__sig,
+  .dub-mobile-brand:focus-visible .dub-mobile-brand__sig,
+  .dub-mobile-brand:active .dub-mobile-brand__sig,
+  .dub-mobile-brand__logo:hover .dub-mobile-brand__sig,
+  .dub-mobile-brand__logo:focus-visible .dub-mobile-brand__sig,
+  .dub-mobile-brand__logo:active .dub-mobile-brand__sig {
+    filter: drop-shadow(0 0 6px rgba(198, 164, 67, 0.75)) drop-shadow(0 0 14px rgba(198, 164, 67, 0.4));
+  }
+}

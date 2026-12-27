@@ -2550,3 +2550,17 @@ body:has(#app) .dub-order.dub-order--drawer,
     padding-bottom: 10px !important;
   }
 }
+
+/* ===== CA-49: phone header grew to 100px for the portrait logo — shift the dish-card mode bar and content down by 55px ===== */
+@media screen and (max-width: 767px) {
+  .body--is-kitchen-page > .dlv-mobile-bar,
+  .body--is-bar-page > .dlv-mobile-bar,
+  .body--is-wine-page > .dlv-mobile-bar {
+    top: calc(var(--dub-brand-h, 100px) + 41px) !important;
+  }
+  .body--is-kitchen-page > .barba-container.container,
+  .body--is-bar-page > .barba-container.container,
+  .body--is-wine-page > .barba-container.container {
+    padding-top: calc(var(--dub-brand-h, 100px) + 97px) !important;
+  }
+}
