@@ -6221,7 +6221,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/bar/cards/bar-027.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#5A2D1E",
@@ -6232,7 +6232,8 @@
             "accent": "#C9A96E"
           },
           "bg": "#5A2D1E",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/bar/arches/bar-027.webp"
         },
         {
           "id": "bar-028",
@@ -6990,7 +6991,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/bar/cards/bar-048.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#42171C",
@@ -7001,7 +7002,8 @@
             "accent": "#C9A96E"
           },
           "bg": "#42171C",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/bar/arches/bar-048.webp"
         },
         {
           "id": "bar-049",
@@ -7027,7 +7029,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/bar/cards/bar-049.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#2D192B",
@@ -7038,7 +7040,8 @@
             "accent": "#C9A96E"
           },
           "bg": "#2D192B",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/bar/arches/bar-049.webp"
         },
         {
           "id": "bar-050",
@@ -7064,7 +7067,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/bar/cards/bar-050.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#27301E",
@@ -7075,7 +7078,8 @@
             "accent": "#C9A96E"
           },
           "bg": "#27301E",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/bar/arches/bar-050.webp"
         },
         {
           "id": "bar-051",
@@ -7101,7 +7105,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/bar/cards/bar-051.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#5A2D1E",
@@ -7112,7 +7116,8 @@
             "accent": "#C9A96E"
           },
           "bg": "#5A2D1E",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/bar/arches/bar-051.webp"
         },
         {
           "id": "bar-052",
@@ -7138,7 +7143,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/bar/cards/bar-052.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#142233",
@@ -7149,7 +7154,8 @@
             "accent": "#C9A96E"
           },
           "bg": "#142233",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/bar/arches/bar-052.webp"
         },
         {
           "id": "bar-053",
@@ -7175,7 +7181,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/bar/cards/bar-053.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#2B2520",
@@ -7186,7 +7192,8 @@
             "accent": "#C9A96E"
           },
           "bg": "#2B2520",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/bar/arches/bar-053.webp"
         },
         {
           "id": "bar-054",
@@ -7212,7 +7219,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/bar/cards/bar-054.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#1E3040",
@@ -7223,7 +7230,8 @@
             "accent": "#C9A96E"
           },
           "bg": "#1E3040",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/bar/arches/bar-054.webp"
         },
         {
           "id": "bar-055",
@@ -7249,7 +7257,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/bar/cards/bar-055.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#162A21",
@@ -7260,7 +7268,8 @@
             "accent": "#C9A96E"
           },
           "bg": "#162A21",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/bar/arches/bar-055.webp"
         },
         {
           "id": "bar-056",
@@ -9608,7 +9617,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/bar/cards/bar-117.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#27301E",
@@ -9619,7 +9628,8 @@
             "accent": "#C9A96E"
           },
           "bg": "#27301E",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/bar/arches/bar-117.webp"
         },
         {
           "id": "bar-118",
