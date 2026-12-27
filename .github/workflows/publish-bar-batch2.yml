@@ -1,0 +1,61 @@
+name: Publish bar batch 2 (CA-37, side branch only)
+on:
+  push:
+    branches: [ca37-bar-batch2]
+    paths:
+      - "bar-batch2-chunks/**"
+      - ".github/workflows/publish-bar-batch2.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: live-delivery-banner
+          fetch-depth: 0
+      - name: Decode and apply only the approved files
+        run: |
+          set -euo pipefail
+          BASE=409a3bcb0ed2ec290c33949ba3a13eab33a47cdb
+          test "$(git rev-parse HEAD)" = "$BASE" || { echo "live-delivery-banner moved from $BASE: $(git rev-parse HEAD)"; exit 1; }
+          git fetch origin ca37-bar-batch2
+          rm -rf /tmp/chunks && mkdir -p /tmp/chunks
+          git archive origin/ca37-bar-batch2 bar-batch2-chunks | tar -x -C /tmp/chunks
+          cat $(ls /tmp/chunks/bar-batch2-chunks/chunk.*.b64 | sort) | base64 -d > /tmp/bar.zip
+          echo "3689b81ded3dc4512bd90041285e4dd6df50d9eef30eeaefa27df439c2b8139a  /tmp/bar.zip" | sha256sum -c
+          rm -rf /tmp/bar && mkdir -p /tmp/bar
+          python3 - <<'PY'
+          import zipfile
+          ids = ["bar-048","bar-049","bar-050","bar-051","bar-052","bar-053","bar-054","bar-055","bar-027","bar-117"]
+          allowed = {f"assets/bar/{k}/{i}.webp" for i in ids for k in ("cards","arches")} | {"data/menu-data.json"}
+          z = zipfile.ZipFile('/tmp/bar.zip')
+          names = set(z.namelist())
+          assert names == allowed, names
+          z.extractall('/tmp/bar')
+          PY
+          for id in bar-048 bar-049 bar-050 bar-051 bar-052 bar-053 bar-054 bar-055 bar-027 bar-117; do
+            for k in cards arches; do
+              test ! -e "assets/bar/$k/$id.webp" || { echo "assets/bar/$k/$id.webp already exists"; exit 1; }
+              cp "/tmp/bar/assets/bar/$k/$id.webp" "assets/bar/$k/$id.webp"
+            done
+          done
+          cp /tmp/bar/data/menu-data.json data/menu-data.json
+          python3 -m json.tool data/menu-data.json > /dev/null
+          git add -A
+          CHANGED=$(git diff --cached --name-only "$BASE" | sort)
+          EXPECTED=$(printf '%s\n' assets/bar/arches/bar-027.webp assets/bar/arches/bar-048.webp assets/bar/arches/bar-049.webp assets/bar/arches/bar-050.webp assets/bar/arches/bar-051.webp assets/bar/arches/bar-052.webp assets/bar/arches/bar-053.webp assets/bar/arches/bar-054.webp assets/bar/arches/bar-055.webp assets/bar/arches/bar-117.webp assets/bar/cards/bar-027.webp assets/bar/cards/bar-048.webp assets/bar/cards/bar-049.webp assets/bar/cards/bar-050.webp assets/bar/cards/bar-051.webp assets/bar/cards/bar-052.webp assets/bar/cards/bar-053.webp assets/bar/cards/bar-054.webp assets/bar/cards/bar-055.webp assets/bar/cards/bar-117.webp data/menu-data.json | sort)
+          if [ "$CHANGED" != "$EXPECTED" ]; then echo "Unexpected change set"; echo "$CHANGED"; exit 1; fi
+          git diff --cached --quiet "$BASE" -- js css || { echo "js/css changed!"; exit 1; }
+          TREE=$(git write-tree)
+          echo "tree $TREE"
+          test "$TREE" = "71b40f5a2806098006f633195f732f077267fd41" || { echo "tree mismatch"; exit 1; }
+      - name: Commit decoded files to live-delivery-banner
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add 10 bar photos from Karina (bar-027, bar-048..bar-055, bar-117) [skip ci]"
+          git push origin HEAD:live-delivery-banner
