@@ -87,6 +87,9 @@
       expressCourier: "Экспресс-курьер",
       pickupReady: "Рестобар «Дубровский», ул. Северная, 85 · ~25 мин",
       free: "0 ₽",
+      feeHintPaid: "Доставка 500 ₽ · Бесплатно от 1 500 ₽",
+      feeHintLeft: "Ещё {n} ₽ до бесплатной доставки",
+      feeHintFree: "Доставка бесплатно",
       paymentTitle: "Оплата",
       receipt54: "Электронный чек придёт на email/SMS по 54-ФЗ",
       payCard: "яндекс пэй",
@@ -114,6 +117,10 @@
       courierLabel: "курьер",
       trackMapBtn: "отследить курьера на карте",
       hideMapBtn: "скрыть карту курьера",
+      openCourierMap: "Открыть карту курьера",
+      etaPending: "Уточняется после назначения курьера",
+      dishesQtySuffix: " шт.",
+      dishesLineStatus: "Блюда",
       mapTitle: "маршрут яндекс доставки",
       mapLive: "курьер назначен · обновляется",
       mapFrom: "Дубровский · Северная, 85",
@@ -180,6 +187,9 @@
       expressCourier: "Express courier",
       pickupReady: "Restobar Dubrovsky, Severnaya St, 85 · ~25 min",
       free: "0 ₽",
+      feeHintPaid: "Delivery 500 ₽ · Free from 1 500 ₽",
+      feeHintLeft: "{n} ₽ more for free delivery",
+      feeHintFree: "Free delivery",
       paymentTitle: "Payment",
       receipt54: "Electronic 54-FZ receipt via email/SMS",
       payCard: "yandex pay",
@@ -207,6 +217,10 @@
       courierLabel: "courier",
       trackMapBtn: "track courier on map",
       hideMapBtn: "hide courier map",
+      openCourierMap: "Open courier map",
+      etaPending: "Confirmed after a courier is assigned",
+      dishesQtySuffix: "",
+      dishesLineStatus: "Dishes",
       mapTitle: "yandex delivery route",
       mapLive: "courier assigned · live",
       mapFrom: "Dubrovsky · Severnaya St, 85",
@@ -273,6 +287,9 @@
       expressCourier: "极速骑手",
       pickupReady: "Dubrovsky 餐厅, Severnaya St, 85 · 约 25 分钟",
       free: "0 ₽",
+      feeHintPaid: "配送 500 ₽ · 满 1 500 ₽ 免费",
+      feeHintLeft: "还差 {n} ₽ 即可免费配送",
+      feeHintFree: "免费配送",
       paymentTitle: "支付方式",
       receipt54: "电子发票将按 54-FZ 发送至邮箱/短信",
       payCard: "yandex pay",
@@ -300,6 +317,10 @@
       courierLabel: "骑手",
       trackMapBtn: "在地图上追踪骑手",
       hideMapBtn: "隐藏骑手地图",
+      openCourierMap: "打开骑手地图",
+      etaPending: "分配骑手后确认",
+      dishesQtySuffix: "",
+      dishesLineStatus: "菜品",
       mapTitle: "yandex 配送路线",
       mapLive: "已分配骑手 · 实时更新",
       mapFrom: "Dubrovsky · Severnaya 85",
@@ -355,7 +376,7 @@
       }
       // Demo estimator for Blagoveshchensk (ready to swap to live Yandex Delivery API)
       const clean = String(address || "").trim();
-      const baseFee = clean.length >= 6 ? 290 : 290;
+      const baseFee = 500;
       const etaMin = clean.toLowerCase().includes("микрорайон") ? 45 : 35;
       const etaMax = etaMin + 10;
       return {
@@ -467,7 +488,7 @@
     drawerOpen: false,
     statusOpen: false,
     mapOpen: false,
-    estimate: { fee: 290, etaMin: 35, etaMax: 45, available: true },
+    estimate: { fee: 500, etaMin: 35, etaMax: 45, available: true },
     lastOrder: loadLastOrder(),
     syncScheduled: false,
   };
@@ -524,8 +545,9 @@
     };
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_DRAFT) || "null");
-      if (raw && typeof raw === "object") return Object.assign(def, raw);
+      if (raw && typeof raw === "object") return Object.assign(def, raw, { phone: raw.phone || "+7 " });
     } catch {}
+    def.phone = "+7 ";
     return def;
   }
 
@@ -641,6 +663,22 @@
     return list;
   }
 
+
+  const FREE_DELIVERY_FROM = 1500;
+  const COURIER_FEE = 500;
+
+  function deliveryFeeFor(subtotal, deliveryType, count) {
+    if (deliveryType !== "courier" || !(count > 0)) return 0;
+    return Number(subtotal) >= FREE_DELIVERY_FROM ? 0 : COURIER_FEE;
+  }
+
+  function deliveryFeeHint(stats, isCourier) {
+    if (!isCourier || !stats || !(stats.count > 0)) return "";
+    if (Number(stats.subtotal) >= FREE_DELIVERY_FROM) return t("feeHintFree");
+    const left = Math.max(0, FREE_DELIVERY_FROM - Math.round(Number(stats.subtotal) || 0));
+    return t("feeHintPaid") + " · " + t("feeHintLeft").replace("{n}", String(left));
+  }
+
   function cartStats() {
     const items = cartEntries();
     let count = 0;
@@ -649,7 +687,7 @@
       count += it.qty;
       subtotal += it.lineTotal;
     }
-    const fee = dlv.draft.deliveryType === "courier" && count > 0 ? dlv.estimate.fee : 0;
+    const fee = deliveryFeeFor(subtotal, dlv.draft.deliveryType, count);
     return { items, count, subtotal, fee, total: subtotal + fee };
   }
 
@@ -701,6 +739,8 @@
         subtotal: stats.subtotal,
       });
       if (est && typeof est.fee === "number") {
+        const statsNow = cartStats();
+        est.fee = deliveryFeeFor(statsNow.subtotal, dlv.draft.deliveryType, statsNow.count);
         dlv.estimate = est;
       }
     } catch (e) {
@@ -1036,6 +1076,36 @@
     return src[0] === "+" ? src : "+" + d;
   }
 
+
+  const PHONE_PREFIX = "+7 ";
+
+  function isCorruptedRuPhone(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return false;
+    if (/^\+7\s*\(\s*[78]/.test(s)) return true;
+    if (/^\+7\s*[78]/.test(s) && !/^\+7\s*$/.test(s)) return true;
+    const d = s.replace(/\D/g, "");
+    return s.indexOf("+7") === 0 && d.length > 1 && d[0] === "7" && (d[1] === "8" || d[1] === "7");
+  }
+
+  function yandexPhoneFallback() {
+    const g = typeof yandexGuest === "function" ? yandexGuest() : null;
+    const phone = g && g.phone ? normalizePhone(g.phone) : "";
+    if (phone && !isCorruptedRuPhone(phone) && phone.replace(/\D/g, "").length >= 11) return phone;
+    return "";
+  }
+
+  function ensurePhonePrefix(raw) {
+    const s = String(raw || "").trim();
+    if (!s || s === "+7" || s === "+7 " || isCorruptedRuPhone(s)) {
+      return yandexPhoneFallback() || PHONE_PREFIX;
+    }
+    if (s.indexOf("+7") === 0) return s;
+    const nat = ruNationalDigits(s);
+    if (nat) return formatRuPhone(nat);
+    return PHONE_PREFIX;
+  }
+
   // Keep checkout name/phone in sync with the Yandex ID session.
   function syncGuestDraft() {
     const g = yandexGuest();
@@ -1043,9 +1113,11 @@
     let changed = false;
     if (!g) {
       // Signed out (or never signed in): drop data that belonged to a Yandex ID session.
+      const cleaned = ensurePhonePrefix(d.phone);
+      if (d.phone !== cleaned) { d.phone = cleaned; changed = true; }
       if (d.yandexUser) {
         if (d.name) { d.name = ""; changed = true; }
-        if (d.phone) { d.phone = ""; changed = true; }
+        if (d.phone !== PHONE_PREFIX) { d.phone = PHONE_PREFIX; changed = true; }
         delete d.yandexUser;
         delete d.nameAuto;
         delete d.phoneAuto;
@@ -1056,7 +1128,7 @@
     const uid = String(g.userId);
     if (d.yandexUser && String(d.yandexUser) !== uid) {
       d.name = "";
-      d.phone = "";
+      d.phone = PHONE_PREFIX;
       delete d.nameAuto;
       delete d.phoneAuto;
       changed = true;
@@ -1071,9 +1143,14 @@
       if (d.name !== name) { d.name = name; changed = true; }
       if (!d.nameAuto) { d.nameAuto = true; changed = true; }
     }
-    if (phone && (!String(d.phone || "").trim() || d.phoneAuto)) {
+    if (phone && !isCorruptedRuPhone(phone) && (!String(d.phone || "").trim() || d.phone === "+7" || d.phone === PHONE_PREFIX || d.phoneAuto || isCorruptedRuPhone(d.phone))) {
       if (d.phone !== phone) { d.phone = phone; changed = true; }
       if (!d.phoneAuto) { d.phoneAuto = true; changed = true; }
+    }
+    const fixedPhone = ensurePhonePrefix(d.phone);
+    if (d.phone !== fixedPhone) {
+      d.phone = fixedPhone;
+      changed = true;
     }
     if (changed) saveDraft();
     return changed;
@@ -1150,8 +1227,9 @@
         '<span class="dlv-ya"><span class="dlv-ya__mark">Я</span><span>' + esc(t("yandexCourier")) + "</span></span>" +
         '<span class="dlv-calc__text">' + esc(t("expressCourier")) + " · ~" + dlv.estimate.etaMin + "–" + dlv.estimate.etaMax + " " + esc(t("minShort")) + "</span>" +
         "</div>" +
-        '<div class="dlv-calc__price">' + esc(formatRub(dlv.estimate.fee)) + "</div>" +
-        "</div>"
+        '<div class="dlv-calc__price">' + esc(formatRub(stats.fee)) + "</div>" +
+        "</div>" +
+        (deliveryFeeHint(stats, isCourier) ? '<p class="dlv-fee-hint">' + esc(deliveryFeeHint(stats, isCourier)) + '</p>' : '')
       : '<div class="dlv-calc">' +
         '<div class="dlv-calc__left"><span class="dlv-calc__text">' + esc(t("pickupReady")) + "</span></div>" +
         '<div class="dlv-calc__price">' + esc(t("free")) + "</div>" +
@@ -1174,7 +1252,7 @@
         "</div>" +
         '<div class="dlv-field">' +
         '<label class="dlv-label" for="dlv-phone-input">' + esc(t("guestPhoneLabel")) + "</label>" +
-        '<input id="dlv-phone-input" class="dlv-input" type="tel" autocomplete="tel" inputmode="tel" data-dlv-field="phone" value="' + esc(dlv.draft.phone || "") + '" placeholder="' + esc(t("guestPhonePlaceholder")) + '">' +
+        '<input id="dlv-phone-input" class="dlv-input" type="tel" autocomplete="tel" inputmode="tel" data-dlv-field="phone" value="' + esc(ensurePhonePrefix(dlv.draft.phone)) + '" placeholder="' + esc(t("guestPhonePlaceholder")) + '">' +
         "</div>" +
         "</div>" +
         "</section>";
@@ -1256,6 +1334,7 @@
           '<div class="dlv-sum">' +
           '<div class="dlv-sum__line"><span>' + esc(t("dishesLine")) + " · " + stats.count + "</span><span>" + esc(formatRub(stats.subtotal)) + "</span></div>" +
           '<div class="dlv-sum__line"><span>' + esc(isCourier ? t("deliveryLineCourier") : t("deliveryLinePickup")) + "</span><span>" + esc(formatRub(stats.fee)) + "</span></div>" +
+          (deliveryFeeHint(stats, isCourier) ? '<p class="dlv-fee-hint">' + esc(deliveryFeeHint(stats, isCourier)) + '</p>' : '') +
           '<div class="dlv-sum__line dlv-sum__line--total"><span>' + esc(t("total")) + "</span><span>" + esc(formatRub(stats.total)) + "</span></div>" +
           "</div>" +
           (DELIVERY_ORDERING_PAUSED
@@ -1288,6 +1367,52 @@
     if (l === "en") return monthsEn[date.getMonth()] + " " + day + ", " + hm;
     if (l === "ch") return (date.getMonth() + 1) + "月" + day + "日 " + hm;
     return day + " " + monthsRu[date.getMonth()] + ", " + hm;
+  }
+
+
+  function orderDishCount(ord) {
+    const n = Number(ord && ord.count);
+    if (Number.isFinite(n) && n > 0) return n;
+    return ((ord && ord.items) || []).reduce((sum, it) => sum + (Number(it && it.qty) || 0), 0);
+  }
+
+  function dishesCountLabel(ord) {
+    const n = orderDishCount(ord);
+    return t("dishesLineStatus") + " · " + n + t("dishesQtySuffix");
+  }
+
+  function courierInfoFrom(src) {
+    if (!src || typeof src !== "object") return {};
+    const nested = src.delivery && typeof src.delivery === "object" ? src.delivery : {};
+    const eta = src.deliveryEta || nested.deliveryEta || "";
+    const name = src.courierName || nested.courierName || "";
+    const url = src.deliveryTrackingUrl || nested.deliveryTrackingUrl || src.trackingUrl || nested.trackingUrl || "";
+    return {
+      deliveryEta: eta ? String(eta) : "",
+      courierName: name ? String(name) : "",
+      deliveryTrackingUrl: url ? String(url) : "",
+    };
+  }
+
+  function courierLiveInfo(ord) {
+    const a = courierInfoFrom(ord);
+    const same = live && live.data && ord && String(live.data.orderId || "") === String(ord.orderId || "");
+    const b = same ? courierInfoFrom(live.data) : {};
+    return {
+      deliveryEta: a.deliveryEta || b.deliveryEta || "",
+      courierName: a.courierName || b.courierName || "",
+      deliveryTrackingUrl: a.deliveryTrackingUrl || b.deliveryTrackingUrl || "",
+    };
+  }
+
+  function safeHttpUrl(url) {
+    const raw = String(url || "").trim();
+    if (!raw) return "";
+    try {
+      const u = new URL(raw, location.origin);
+      if (u.protocol === "http:" || u.protocol === "https:") return u.href;
+    } catch {}
+    return "";
   }
 
   function renderStatus() {
@@ -1325,31 +1450,23 @@
       ? t("cityPrefix") + String(ord.address || "").toLowerCase()
       : t("fromVal");
 
-    const mapBlock = isCourier
-      ? '<button type="button" class="dlv-pay-btn dlv-pay-btn--ghost" data-dlv-toggle-map>' +
-        PIN_ICON + " " + esc(dlv.mapOpen ? t("hideMapBtn") : t("trackMapBtn")) +
-        "</button>" +
-        '<div class="dlv-map"' + (dlv.mapOpen ? "" : " hidden") + ">" +
-        '<div class="dlv-map__head">' +
-        '<span class="dlv-label">' + esc(t("mapTitle")) + "</span>" +
-        '<span class="dlv-sec__hint">' + esc(t("mapLive")) + "</span>" +
-        "</div>" +
-        '<div class="dlv-map__canvas">' +
-        '<svg class="dlv-map__svg" viewBox="0 0 420 120" preserveAspectRatio="none" aria-hidden="true">' +
-        '<path d="M 32 92 C 110 86, 155 44, 230 48 S 335 30, 386 28" fill="none" stroke="rgba(241,233,218,0.18)" stroke-width="3" stroke-dasharray="6 6"/>' +
-        '<path d="M 32 92 C 110 86, 155 44, 210 47" fill="none" stroke="#C6A443" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<circle cx="32" cy="92" r="6" fill="#F1E9DA"/>' +
-        '<circle cx="210" cy="47" r="11" fill="rgba(198,164,67,0.25)"/>' +
-        '<circle cx="210" cy="47" r="5.5" fill="#FC3F1D" stroke="#F1E9DA" stroke-width="1.5"/>' +
-        '<circle cx="386" cy="28" r="6" fill="#C6A443"/>' +
-        "</svg>" +
-        "</div>" +
-        '<div class="dlv-map__foot">' +
-        '<span>' + esc(t("mapFrom")) + "</span>" +
-        '<span>' + esc(ord.address) + "</span>" +
-        "</div>" +
-        "</div>"
+    const courier = isCourier ? courierLiveInfo(ord) : {};
+    const trackUrl = isCourier ? safeHttpUrl(courier.deliveryTrackingUrl) : "";
+    const mapBlock = trackUrl
+      ? '<a class="dlv-pay-btn dlv-pay-btn--ghost dlv-courier-map-link" href="' + esc(trackUrl) + '" target="_blank" rel="noopener">' +
+        PIN_ICON + " " + esc(t("openCourierMap")) +
+        "</a>"
       : "";
+
+    const etaHtml = isCourier
+      ? (courier.deliveryEta
+        ? '<div class="dlv-eta__time">' + esc(courier.deliveryEta) + "</div>"
+        : '<div class="dlv-eta__pending">' + esc(t("etaPending")) + "</div>")
+      : '<div class="dlv-eta__time">' + esc(formatTimeHHMM(etaStart)) + "–" + esc(formatTimeHHMM(etaEnd)) + "</div>";
+
+    const courierNameHtml = courier.courierName
+      ? '<span class="dlv-courier-box__name">' + esc(courier.courierName) + "</span>"
+      : '<span class="dlv-calc__text">' + esc(t("expressCourier")) + "</span>";
 
     ov.innerHTML =
       '<div class="dlv-dim dlv-dim--strong" data-dlv-close-status></div>' +
@@ -1365,9 +1482,9 @@
       '<li class="dlv-track__step"><span class="dlv-track__dot"></span><div><div class="dlv-track__name">' + esc(isCourier ? t("stepCourier") : t("stepPickupReady")) + '</div><div class="dlv-track__time">' + esc(t("stepWaiting")) + "</div></div></li>" +
       "</ol>" +
       '<div class="dlv-status__meta">' +
-      '<div><span class="dlv-label">' + esc(isCourier ? t("etaLabel") : t("etaPickupLabel")) + '</span><div class="dlv-eta__time">' + esc(formatTimeHHMM(etaStart)) + "–" + esc(formatTimeHHMM(etaEnd)) + "</div></div>" +
+      '<div class="dlv-status__eta"><span class="dlv-label">' + esc(isCourier ? t("etaLabel") : t("etaPickupLabel")) + '</span>' + etaHtml + "</div>" +
       (isCourier
-        ? '<div class="dlv-courier-box"><span class="dlv-label">' + esc(t("courierLabel")) + '</span><div class="dlv-courier-box__row"><span class="dlv-ya"><span class="dlv-ya__mark">Я</span><span>' + esc(t("yandexCourier")) + '</span></span><span class="dlv-calc__text">' + esc(t("expressCourier")) + "</span></div></div>"
+        ? '<div class="dlv-courier-box"><span class="dlv-label">' + esc(t("courierLabel")) + '</span><div class="dlv-courier-box__row"><span class="dlv-ya"><span class="dlv-ya__mark">Я</span><span>' + esc(t("yandexCourier")) + '</span></span>' + courierNameHtml + "</div></div>"
         : "") +
       "</div>" +
       mapBlock +
@@ -1376,7 +1493,7 @@
       '<h3 class="dlv-status__side-title">' + esc(t("yourOrder")) + "</h3>" +
       '<div class="dlv-status__items">' + itemsHtml + "</div>" +
       '<div class="dlv-sum">' +
-      '<div class="dlv-sum__line"><span>' + esc(t("dishesLine")) + " · " + ord.count + "</span><span>" + esc(formatRub(ord.subtotal)) + "</span></div>" +
+      '<div class="dlv-sum__line"><span>' + esc(dishesCountLabel(ord)) + "</span><span>" + esc(formatRub(ord.subtotal)) + "</span></div>" +
       '<div class="dlv-sum__line"><span>' + esc(isCourier ? t("deliveryLineCourier") : t("deliveryLinePickup")) + "</span><span>" + esc(formatRub(ord.fee)) + "</span></div>" +
       '<div class="dlv-sum__line dlv-sum__line--total"><span>' + esc(t("paidLabel")) + "</span><span>" + esc(formatRub(ord.total)) + "</span></div>" +
       "</div>" +
@@ -1633,6 +1750,7 @@
       if (r.ok && r.body && r.body.orderId) {
         live.data = r.body;
         renderLiveCard();
+        if (dlv.statusOpen) renderStatus();
         if (r.body.final) {
           // Final state stays visible, but stop polling to save requests.
           clearInterval(live.statusTimer);
@@ -2036,37 +2154,52 @@
     const raw = String(input.value || "");
     const inputType = ev && ev.inputType ? String(ev.inputType) : "";
     const deleting = inputType.indexOf("delete") === 0;
-    let d = raw.replace(/\D/g, "");
-    if (deleting) {
-      // "+7" alone after deleting the last national digit -> clear the field.
-      if (!d || d === "7") {
-        input.value = "";
-        dlv.draft.phone = "";
-        saveDraft();
-        return;
-      }
-    }
-    if (!d) {
-      input.value = "";
-      dlv.draft.phone = "";
+    if (isCorruptedRuPhone(raw)) {
+      const fixed = ensurePhonePrefix(raw);
+      input.value = fixed;
+      input._dlvPrevNational = ruNationalDigits(fixed);
+      dlv.draft.phone = fixed;
       saveDraft();
-      return;
-    }
-    // Foreign numbers typed with "+" and another country code are left as typed.
-    if (raw.trim()[0] === "+" && raw.trim().slice(1).replace(/\D/g, "")[0] !== "7" && raw.trim().slice(1).replace(/\D/g, "")[0] !== "8") {
+      try { input.setSelectionRange(fixed.length, fixed.length); } catch {}
       return;
     }
     let nat = ruNationalDigits(raw);
     if (deleting && input._dlvPrevNational != null && nat === input._dlvPrevNational && nat.length) {
       nat = nat.slice(0, -1);
     }
-    const out = nat ? formatRuPhone(nat) : deleting ? "" : "+7";
+    // Never drop the "+7 " prefix, even if the guest deletes every national digit.
+    const out = nat ? formatRuPhone(nat) : PHONE_PREFIX;
     if (input.value !== out) input.value = out;
     input._dlvPrevNational = nat;
     dlv.draft.phone = out;
     saveDraft();
     try { input.setSelectionRange(out.length, out.length); } catch {}
   }
+
+  function guardPhonePrefix(e) {
+    const input = e.target;
+    if (!input || (input.dataset && input.dataset.dlvField !== "phone" && input.id !== "dlv-phone-input")) return;
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    if (start == null) return;
+    const prefixLen = PHONE_PREFIX.length;
+    if ((e.key === "Backspace" && start <= prefixLen && end <= prefixLen) || (e.key === "Delete" && start < prefixLen && end <= prefixLen)) {
+      e.preventDefault();
+      try { input.setSelectionRange(Math.max(prefixLen, start), Math.max(prefixLen, end)); } catch {}
+    }
+  }
+
+  document.addEventListener("keydown", guardPhonePrefix, true);
+  document.addEventListener("focusin", (e) => {
+    const input = e.target;
+    if (!input || input.dataset?.dlvField !== "phone") return;
+    const fixed = ensurePhonePrefix(input.value);
+    if (input.value !== fixed) {
+      input.value = fixed;
+      dlv.draft.phone = fixed;
+      saveDraft();
+    }
+  });
 
   let addrTimer = null;
   document.addEventListener("input", (e) => {
@@ -2093,7 +2226,7 @@
         refreshEstimate().then(() => {
           const priceEl = document.querySelector(".dlv-calc__price");
           const textEl = document.querySelector(".dlv-calc__text");
-          if (priceEl) priceEl.textContent = formatRub(dlv.estimate.fee);
+          if (priceEl) priceEl.textContent = formatRub(cartStats().fee);
           if (textEl) {
             textEl.textContent =
               t("expressCourier") + " · ~" + dlv.estimate.etaMin + "–" + dlv.estimate.etaMax + " " + t("minShort");

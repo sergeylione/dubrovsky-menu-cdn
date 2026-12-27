@@ -990,7 +990,7 @@ body.is--dlv-delivery .card__counter-container .dub-plus {
 .dlv-status__meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: 28px;
   padding-top: 20px;
   margin-bottom: 22px;
@@ -2361,4 +2361,38 @@ body.is--dlv-delivery .body--is-categories .list__section-title-container > .dlv
 @media screen and (max-width: 520px) {
   .dlv-auth { padding: 14px; }
   .dlv-auth__title { font-size: 15px; }
+}
+
+
+/* CA-40: paid-order status — honest courier ETA and real tracking link */
+.dlv-eta__pending {
+  margin-top: 4px;
+  max-width: 240px;
+  font-family: "PT Serif", Ptserif, serif;
+  font-style: italic;
+  font-size: 16px;
+  line-height: 1.3;
+  color: rgba(241, 233, 218, 0.72);
+}
+.dlv-courier-box__name {
+  font-family: Munterra, sans-serif;
+  font-size: 14px;
+  color: #F1E9DA;
+}
+a.dlv-courier-map-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.dlv-fee-hint {
+  margin: 6px 0 0;
+  font-family: "PT Serif", Ptserif, serif;
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1.35;
+  color: rgba(241, 233, 218, 0.62);
 }

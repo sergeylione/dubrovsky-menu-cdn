@@ -948,7 +948,7 @@ function renderHome() {
   $("#app").innerHTML = `
     <div class="main">
       <div class="main__hero">
-        <div class="hero__logo"><a href="${BASE}/" class="hero__logo-link">${heroLogo()}</a></div>
+        <div class="hero__logo"><a href="https://dubrest.ru/" class="hero__logo-link" aria-label="Дубровский">${heroLogo()}</a></div>
       </div>
       <div class="sections-container">${cols}</div>
       ${phoneHomeHtml()}
@@ -975,7 +975,7 @@ function phoneHomeHtml() {
   }).join("");
   return '<div class="dub-phone-home">'
     + '<div class="dub-phone-home__top">'
-    + '<a href="/" class="dub-phone-home__crest" aria-label="Дубровский">' + heroLogo() + '</a>'
+    + '<a href="https://dubrest.ru/" class="dub-phone-home__crest" aria-label="Дубровский">' + heroLogo() + '</a>'
     + langSwitchHtml("dub-lang--home")
     + '</div>'
     + '<div class="dub-phone-home__bands">' + bands + '</div>'

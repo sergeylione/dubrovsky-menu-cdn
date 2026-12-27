@@ -514,6 +514,27 @@
     return String(s || "").replace(/\D/g, "");
   }
 
+
+  const PHONE_PREFIX = "+7 ";
+
+  function isCorruptedRuPhone(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return false;
+    if (/^\+7\s*\(\s*[78]/.test(s)) return true;
+    if (/^\+7\s*[78]/.test(s) && !/^\+7\s*$/.test(s)) return true;
+    const d = digits(s);
+    return s.indexOf("+7") === 0 && d.length > 1 && d[0] === "7" && (d[1] === "8" || d[1] === "7");
+  }
+
+  function ensureProfilePhone(raw, yandexPhoneValue) {
+    const s = String(raw || "").trim();
+    const fresh = String(yandexPhoneValue || "").trim();
+    const freshOk = fresh && !isCorruptedRuPhone(fresh) && digits(fresh).length >= 11;
+    if (!s || s === "+7" || s === "+7 " || isCorruptedRuPhone(s)) return freshOk ? formatPhone(fresh) : PHONE_PREFIX;
+    if (s.indexOf("+7") === 0) return s;
+    return formatPhone(s);
+  }
+
   function formatPhone(raw) {
     let d = digits(raw);
     if (d.startsWith("8")) d = "7" + d.slice(1);
@@ -613,6 +634,7 @@
     const raw = readJson(userKey(id));
     const data = Object.assign(defaultUserData(), raw || {});
     data.profile = Object.assign({ name: "", phone: "", email: "", avatar: "", yandexName: "", yandexPhone: "" }, data.profile || {});
+    data.profile.phone = ensureProfilePhone(data.profile.phone, data.profile.yandexPhone);
     if (!Array.isArray(data.addresses)) data.addresses = [];
     if (!Array.isArray(data.orders)) data.orders = [];
     // Never show legacy demo records
@@ -1304,7 +1326,7 @@
       "</div>" +
       '<div class="acc-profile-form">' +
       '<div class="acc-field acc-field--full"><label class="acc-label" for="acc-prof-name">' + esc(t("nameLabel")) + '</label><input id="acc-prof-name" class="acc-input" type="text" data-acc-prof="name" value="' + esc(p.name) + '"></div>' +
-      '<div class="acc-field"><label class="acc-label" for="acc-prof-phone">' + esc(t("phoneField")) + '</label><input id="acc-prof-phone" class="acc-input" type="tel" data-acc-prof="phone" value="' + esc(p.phone) + '"></div>' +
+      '<div class="acc-field"><label class="acc-label" for="acc-prof-phone">' + esc(t("phoneField")) + '</label><input id="acc-prof-phone" class="acc-input" type="tel" data-acc-prof="phone" value="' + esc(ensureProfilePhone(p.phone, p.yandexPhone)) + '"></div>' +
       '<div class="acc-field"><label class="acc-label" for="acc-prof-email">' + esc(t("emailLabel")) + '</label><input id="acc-prof-email" class="acc-input" type="email" data-acc-prof="email" value="' + esc(p.email) + '"></div>' +
       "</div>" +
       '<div class="acc-actions">' +
@@ -1997,6 +2019,7 @@
         document.querySelectorAll("[data-acc-prof]").forEach((inp) => {
           acc.profile[inp.dataset.accProf] = inp.value.trim();
         });
+        acc.profile.phone = ensureProfilePhone(acc.profile.phone, acc.profile.yandexPhone);
         saveState();
         ui.profileSaved = true;
         render();
@@ -2133,4 +2156,54 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
+
+
+  function maskProfilePhone(input, ev) {
+    const raw = String(input.value || "");
+    const inputType = ev && ev.inputType ? String(ev.inputType) : "";
+    const deleting = inputType.indexOf("delete") === 0;
+    if (isCorruptedRuPhone(raw)) {
+      const fixed = ensureProfilePhone(raw, acc.profile && acc.profile.yandexPhone);
+      input.value = fixed;
+      return;
+    }
+    let d = digits(raw);
+    if (d.startsWith("7") || d.startsWith("8")) d = d.slice(1);
+    // If the guest typed a leading 8/7 before the operator code, drop it.
+    while (d.length > 1 && (d[0] === "8" || d[0] === "7") && d[1] === "9") d = d.slice(1);
+    if (deleting && input._accPrevNational != null && d === input._accPrevNational && d.length) d = d.slice(0, -1);
+    d = d.slice(0, 10);
+    const out = d ? formatPhone("7" + d) : PHONE_PREFIX;
+    if (input.value !== out) input.value = out;
+    input._accPrevNational = d;
+    try { input.setSelectionRange(out.length, out.length); } catch {}
+  }
+
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el || el.dataset?.accProf !== "phone") return;
+    maskProfilePhone(el, e);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const input = e.target;
+    if (!input || input.dataset?.accProf !== "phone") return;
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    if (start == null) return;
+    const prefixLen = PHONE_PREFIX.length;
+    if ((e.key === "Backspace" && start <= prefixLen && end <= prefixLen) || (e.key === "Delete" && start < prefixLen && end <= prefixLen)) {
+      e.preventDefault();
+      try { input.setSelectionRange(Math.max(prefixLen, start), Math.max(prefixLen, end)); } catch {}
+    }
+  }, true);
+
+  document.addEventListener("focusin", (e) => {
+    const input = e.target;
+    if (!input || input.dataset?.accProf !== "phone") return;
+    const fixed = ensureProfilePhone(input.value, acc.profile && acc.profile.yandexPhone);
+    if (input.value !== fixed) input.value = fixed;
+  });
+
+
 })();
