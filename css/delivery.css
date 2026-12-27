@@ -2081,7 +2081,11 @@ body.is--dlv-delivery .body--is-categories .list__section-title-container > .dlv
   .sidebar .sidebar__options > #search-link {
     width: 100% !important;
     max-width: none !important;
-    justify-content: center !important;
+    /* left edge of "поиск" flush with RU and КУХНЯ / бар / ВИНО */
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding-left: 0 !important;
+    margin-left: 0 !important;
   }
   .sidebar .sidebar__options > #search-link .sidebar__link-text {
     /* trailing letter-spacing makes the text box wider than the glyphs; pull it back so glyphs centre */
