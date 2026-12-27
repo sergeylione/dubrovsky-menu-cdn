@@ -12952,3 +12952,44 @@ body:has(.dub-qr-menu) {
     height: 360px !important;
   }
 }
+
+/* ===== tea/coffee/cocoa: 27 hot drinks (bar-145..bar-171) — slate background as a separate cover layer, transparent bowl centred on top ===== */
+.dub-qr-menu .item__image.is--bg.is--studio.is--tea,
+.dub-qr-menu .goes-with__image-container.is--studio.is--tea,
+.dub-qr-menu .card__center-align.is--bar.is--tea,
+.dub-qr-menu .body--is-bar-page .card__center-align.is--bar.is--tea,
+.dub-qr-menu .body--is-bar-page[data-theme] .card__center-align.is--bar.is--tea {
+  background-color: #1b1b1a;
+  background-image: url("../assets/tea/bg-slate.webp");
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+}
+.dub-qr-menu .card__center-align.is--bar.is--tea .bar__image-container.is--studio {
+  background-color: transparent;
+  background-image: none;
+}
+.dub-qr-menu .card__center-align.is--bar .bar-arch__photo.is--tea {
+  object-fit: contain;
+  object-position: center center;
+}
+@media screen and (max-width: 767px) {
+  /* The phone bar arch scales cocktail glasses 1.3x; the square tea bowl already fills the arch width, so keep it 1:1 and uncropped. */
+  .dub-qr-menu .card__center-align .bar-arch__photo.is--tea {
+    transform: none !important;
+  }
+}
+
+/* Tablet and phone (<=1023px) repaint the bar arch with the studio colour using !important; keep the slate cover on hot-drink arches. */
+@media screen and (max-width: 1023px) {
+  .dub-qr-menu .body--is-bar-page .card__center-align.is--bar.is--tea,
+  .dub-qr-menu .body--is-bar-page[data-theme] .card__center-align.is--bar.is--tea,
+  .dub-qr-menu .body--is-bar-page[data-theme="dark"] .card__center-align.is--bar.is--tea,
+  .dub-qr-menu .body--is-bar-page .item-card .card__center-align.is--bar.is--tea {
+    background-color: #1b1b1a !important;
+    background-image: url("../assets/tea/bg-slate.webp") !important;
+    background-size: cover !important;
+    background-position: center center !important;
+    background-repeat: no-repeat !important;
+  }
+}

@@ -10632,7 +10632,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-145.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#1E3040",
@@ -10643,7 +10643,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#1E3040",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-145.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-146",
@@ -10669,7 +10671,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-146.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#162A21",
@@ -10680,7 +10682,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#162A21",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-146.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-147",
@@ -10706,7 +10710,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-147.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#42171C",
@@ -10717,7 +10721,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#42171C",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-147.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-148",
@@ -10743,7 +10749,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-148.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#2D192B",
@@ -10754,7 +10760,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#2D192B",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-148.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-149",
@@ -10780,7 +10788,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-149.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#27301E",
@@ -10791,7 +10799,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#27301E",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-149.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-150",
@@ -10817,7 +10827,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-150.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#5A2D1E",
@@ -10828,7 +10838,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#5A2D1E",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-150.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-151",
@@ -10854,7 +10866,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-151.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#142233",
@@ -10865,7 +10877,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#142233",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-151.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-152",
@@ -10905,7 +10919,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-152.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#2B2520",
@@ -10916,7 +10930,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#2B2520",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-152.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-153",
@@ -10956,7 +10972,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-153.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#1E3040",
@@ -10967,7 +10983,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#1E3040",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-153.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-154",
@@ -11007,7 +11025,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-154.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#162A21",
@@ -11018,7 +11036,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#162A21",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-154.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-155",
@@ -11058,7 +11078,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-155.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#42171C",
@@ -11069,7 +11089,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#42171C",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-155.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-156",
@@ -11109,7 +11131,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-156.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#2D192B",
@@ -11120,7 +11142,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#2D192B",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-156.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-157",
@@ -11160,7 +11184,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-157.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#27301E",
@@ -11171,7 +11195,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#27301E",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-157.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-158",
@@ -11211,7 +11237,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-158.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#5A2D1E",
@@ -11222,7 +11248,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#5A2D1E",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-158.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-159",
@@ -11262,7 +11290,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-159.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#142233",
@@ -11273,7 +11301,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#142233",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-159.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-160",
@@ -11313,7 +11343,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-160.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#2B2520",
@@ -11324,7 +11354,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#2B2520",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-160.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-161",
@@ -11364,7 +11396,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-161.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#1E3040",
@@ -11375,7 +11407,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#1E3040",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-161.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-162",
@@ -11415,7 +11449,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-162.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#162A21",
@@ -11426,7 +11460,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#162A21",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-162.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-163",
@@ -11466,7 +11502,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-163.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#42171C",
@@ -11477,7 +11513,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#42171C",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-163.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-164",
@@ -11517,7 +11555,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-164.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#2D192B",
@@ -11528,7 +11566,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#2D192B",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-164.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-165",
@@ -11568,7 +11608,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-165.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#27301E",
@@ -11579,7 +11619,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#27301E",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-165.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-166",
@@ -11619,7 +11661,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-166.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#5A2D1E",
@@ -11630,7 +11672,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#5A2D1E",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-166.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-167",
@@ -11670,7 +11714,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-167.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#142233",
@@ -11681,7 +11725,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#142233",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-167.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-168",
@@ -11721,7 +11767,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-168.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#2B2520",
@@ -11732,7 +11778,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#2B2520",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-168.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-169",
@@ -11772,7 +11820,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-169.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#1E3040",
@@ -11783,7 +11831,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#1E3040",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-169.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-170",
@@ -11809,7 +11859,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-170.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#162A21",
@@ -11820,7 +11870,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#162A21",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-170.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         },
         {
           "id": "bar-171",
@@ -11846,7 +11898,7 @@
           "allergens": [],
           "spicy": "",
           "vegetarian": null,
-          "photo": "",
+          "photo": "assets/tea/bar-171.webp",
           "pairing": null,
           "palette": {
             "card_bg": "#42171C",
@@ -11857,7 +11909,9 @@
             "accent": "#C9A96E"
           },
           "bg": "#42171C",
-          "theme": "dark"
+          "theme": "dark",
+          "photoArch": "assets/tea/bar-171.webp",
+          "photoBg": "assets/tea/bg-slate.webp"
         }
       ]
     },

@@ -1,0 +1,29 @@
+name: Publish hot drinks assets
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Decode tea assets
+        run: |
+          set -euo pipefail
+          cat $(ls tea-chunks/chunk.*.b64 | sort) | base64 -d > /tmp/tea.zip
+          echo "ab6a6eaddf19b3390eff03a30ae9fc643344cbb41ed6afce28449aead52d50e8  /tmp/tea.zip" | sha256sum -c
+          mkdir -p assets/tea
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/tea.zip').extractall('assets/tea')"
+          ls -l assets/tea | wc -l
+          rm -rf tea-chunks
+      - name: Commit decoded assets to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add 27 hot drink images and slate background [skip ci]"
+          git push origin HEAD:main

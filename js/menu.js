@@ -410,6 +410,11 @@ function photoStyle(dish, src = dish?.photo) {
   return `background-image:url('${url}')`;
 }
 
+/* Tea (bar-152..bar-169): slate texture as a separate background layer (cover) + transparent bowl on top. */
+function teaBg(dish) {
+  return dish?.photoBg || "";
+}
+
 function cardPhotoStyle(src, extra = "") {
   const extras = extra.replace(/^;/, "");
   if (!src) return extras ? ` style="${extras}"` : "";
@@ -744,8 +749,9 @@ function cardHtml(dish, index) {
   const photoClass = dish.section === "kitchen" ? "kitchen-card__photo" : dish.section === "wine" ? "wine-card__photo" : "bar-card__photo";
   const cardBg = `;${studioStyle(studioBg(dish))}`;
   const studio = " is--studio";
+  const tea = teaBg(dish) ? " is--tea" : "";
   const bg = dish.photo
-    ? `<div class="item__image is--bg${fit}${studio}"${cardPhotoStyle(dish.photo, cardBg)}><img class="${photoClass}" src="${dubAsset(dish.photo)}" alt=""></div>`
+    ? `<div class="item__image is--bg${fit}${studio}${tea}"${cardPhotoStyle(dish.photo, cardBg)}><img class="${photoClass}" src="${dubAsset(dish.photo)}" alt=""></div>`
     : `<div class="item__image is--bg is--studio"${cardPhotoStyle("", cardBg)}></div>`;
   return `
     <div role="listitem" class="category__item--new is--recommendation item-parent is--new is--kitchen w-dyn-item" style="animation-delay:${Math.min(index, 8) * 0.05}s">
@@ -1342,8 +1348,9 @@ function backgroundForUrl(url) {
 function barSlideHtml(dish, side) {
   const src = archPhoto(dish);
   const bg = studioStyle(studioBg(dish, "detail"));
-  return `<div class="bar__image-container is--${side} is--studio" style="${bg}">${
-    src ? `<img class="bar-arch__photo" src="${dubAsset(src)}" alt="">` : ""
+  const tea = teaBg(dish) ? " is--tea" : "";
+  return `<div class="bar__image-container is--${side} is--studio${tea}" style="${bg}">${
+    src ? `<img class="bar-arch__photo${tea ? " is--tea" : ""}" src="${dubAsset(src)}" alt="">` : ""
   }</div>`;
 }
 
@@ -1546,7 +1553,7 @@ function renderDish(id) {
               ${detailInfoHtml(dish, phoneMenu() ? orderControls(dish) : "")}
             </div>
           </div>
-          <div class="card__center-align is--${dish.section}">
+          <div class="card__center-align is--${dish.section}${teaBg(dish) ? " is--tea" : ""}">
             ${center}
             ${compact && !phoneMenu() ? switcher : ""}
           </div>
@@ -2003,7 +2010,8 @@ function pairingPreview(item) {
   if (!src) return `<div class="goes-with__image-container is--studio" style="${studioStyle(bg)}"></div>`;
   const fit = "contain";
   const studio = " is--studio";
-  return `<div class="goes-with__image-container${studio}"${cardPhotoStyle(src, `;${studioStyle(bg)};--card-edge:${bg}`)}><img class="goes-with__image${item.section === "kitchen" ? " is--kitchen" : ""}" src="${dubAsset(src)}" alt="" style="object-fit:${fit}"></div>`;
+  const tea = teaBg(item) ? " is--tea" : "";
+  return `<div class="goes-with__image-container${studio}${tea}"${cardPhotoStyle(src, `;${studioStyle(bg)};--card-edge:${bg}`)}><img class="goes-with__image${item.section === "kitchen" ? " is--kitchen" : ""}" src="${dubAsset(src)}" alt="" style="object-fit:${fit}"></div>`;
 }
 
 function pairingBlock(dish, pairings) {
