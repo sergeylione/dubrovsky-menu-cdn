@@ -1067,7 +1067,7 @@ function sectionBarHtml(active) {
     })
     .join('<span class="dub-section-bar__dot">·</span>');
   return phoneMenu()
-    ? `<nav class="dub-section-bar" aria-label="Разделы">${links}<a href="${BASE}/search" class="dub-section-bar__search" id="search-link-bar">${ui("search")}</a></nav>`
+    ? `<nav class="dub-section-bar" aria-label="Разделы">${links}<span class="dub-section-bar__tools">${langSwitchHtml("dub-lang--bar")}<a href="${BASE}/search" class="dub-section-bar__search" id="search-link-bar">${ui("search")}</a></span></nav>`
     : "";
 }
 
@@ -1139,7 +1139,7 @@ function renderCatalog(sectionId) {
   paintBodyBackground("#131312");
   $("#app").innerHTML = `
     <div class="body--is-categories">
-      ${mobileBrandHeaderHtml()}
+      ${mobileBrandHeaderHtml({ noLang: phoneMenu() })}
       ${sectionBarHtml(section.id)}
       ${navbar(section, true)}
       ${sidebar(section.id)}

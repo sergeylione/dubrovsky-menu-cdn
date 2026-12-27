@@ -72,9 +72,9 @@
   // Not paused until the server explicitly says delivery is off (no "unavailable" flash while loading).
   let DELIVERY_ORDERING_PAUSED = false;
   // Same origin (https://dubrest.ru) first. If some DNS resolvers still send dubrest.ru to the old
-  // Tilda IP, /api/... answers with Tilda's HTML 404 — then switch to https://admin.dubrest.ru,
+  // Tilda IP, /api/... answers with Tilda's HTML 404 — then switch to https://www.dubrest.ru,
   // which always points to our VPS and allows CORS from dubrest.ru / www.dubrest.ru.
-  const API_FALLBACK = "https://admin.dubrest.ru";
+  const API_FALLBACK = "https://www.dubrest.ru";
   const apiRoute = (window.DUB_API_ROUTE = window.DUB_API_ROUTE || { base: "" });
   function apiLooksLikeHtml404(res) {
     if (res.status !== 404 && res.status !== 403 && res.status !== 502 && res.status !== 503 && res.status !== 504) return false;
@@ -91,6 +91,11 @@
         res = null; // network error on same origin
       }
       if (res && !apiLooksLikeHtml404(res)) return res;
+      // Already on the fallback host: a second request to the same origin would only repeat the failure.
+      if (location.origin === API_FALLBACK) {
+        if (res) return res;
+        throw new TypeError("Failed to fetch");
+      }
       apiRoute.base = API_FALLBACK;
     }
     return await fetch(apiRoute.base + path, Object.assign({}, base, { credentials: "omit" }));

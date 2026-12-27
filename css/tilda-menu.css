@@ -13294,3 +13294,52 @@ body:has(#app) #app .dub-section-bar a.dub-section-bar__link.is--current,
     opacity: 0.45;
   }
 }
+
+/* ===== CA-47: каталог на телефоне — RU / EN / CH перенесён из строки логотипа в строку разделов, прямо перед «поиск» ===== */
+@media screen and (max-width: 767px) {
+  .dub-section-bar__tools {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .dub-section-bar__tools .dub-section-bar__search {
+    margin-left: 0;
+  }
+  .dub-section-bar .dub-lang--bar {
+    position: static;
+    transform: none;
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    flex: 0 0 auto;
+    color: #f1e9da;
+  }
+  .dub-section-bar .dub-lang--bar .dub-lang__btn {
+    height: 28px;
+    padding: 0 4px;
+    min-width: 24px;
+    font-size: 12.5px;
+  }
+  .dub-section-bar .dub-lang--bar .dub-lang__btn:last-child {
+    padding-right: 0;
+    min-width: 0;
+  }
+  .dub-section-bar,
+  .dub-section-bar__link,
+  .dub-section-bar__search {
+    white-space: nowrap;
+  }
+}
+
+/* ===== CA-47: стартовый экран /menu — на планшете и десктопе с белой левой колонкой
+   переключатель RU / EN / CH в правом верхнем углу колонки скрыт (прилипал к портрету).
+   На телефоне и на планшете 768–1023, где бежевая шапка на всю ширину, он остаётся. ===== */
+@media screen and (min-width: 1024px) {
+  .main__hero .dub-lang--desktop-home,
+  .main__hero .dub-lang--home {
+    display: none !important;
+  }
+}

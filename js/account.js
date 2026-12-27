@@ -1044,8 +1044,8 @@
   }
 
   /* API host: same origin first; if dubrest.ru still resolves to the old Tilda (HTML 404 / network error),
-     fall back to https://admin.dubrest.ru (always our VPS, CORS allowed). Shared with delivery.js via window.DUB_API_ROUTE. */
-  const ACC_API_FALLBACK = "https://admin.dubrest.ru";
+     fall back to https://www.dubrest.ru (always our VPS, CORS allowed). Shared with delivery.js via window.DUB_API_ROUTE. */
+  const ACC_API_FALLBACK = "https://www.dubrest.ru";
   const accApiRoute = (window.DUB_API_ROUTE = window.DUB_API_ROUTE || { base: "" });
   async function accApiFetch(path) {
     if (!accApiRoute.base) {
@@ -1059,6 +1059,11 @@
         const ct = String(res.headers.get("content-type") || "").toLowerCase();
         const htmlErr = [404, 403, 502, 503, 504].indexOf(res.status) !== -1 && ct.indexOf("application/json") === -1;
         if (!htmlErr) return res;
+      }
+      // Already on the fallback host: a second request to the same origin would only repeat the failure.
+      if (location.origin === ACC_API_FALLBACK) {
+        if (res) return res;
+        throw new TypeError("Failed to fetch");
       }
       accApiRoute.base = ACC_API_FALLBACK;
     }

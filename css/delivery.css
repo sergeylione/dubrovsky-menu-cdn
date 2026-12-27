@@ -2545,3 +2545,25 @@ body:has(#app) .dub-order.dub-order--drawer,
     padding-bottom: 22px !important;
   }
 }
+
+/* ===== CA-47: .dlv-mobile-bar — ровно цвет шапки, без градиента, блюра и тёмной подложки ===== */
+.dlv-mobile-bar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom-color: transparent !important;
+}
+@media screen and (max-width: 767px) {
+  .body--is-categories > .dlv-mobile-bar {
+    background: #131312 !important;
+    background-image: none !important;
+  }
+  .body--is-kitchen-page > .dlv-mobile-bar,
+  .body--is-bar-page > .dlv-mobile-bar,
+  .body--is-wine-page > .dlv-mobile-bar {
+    background: var(--dub-dish-bg, #131312) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-bottom: 0 !important;
+  }
+}
