@@ -2564,3 +2564,36 @@ body:has(#app) .dub-order.dub-order--drawer,
     padding-top: calc(var(--dub-brand-h, 100px) + 97px) !important;
   }
 }
+
+/* ===== CA-52: стрелки листания на одной горизонтальной линии с цифрами счётчика ===== */
+@media screen and (min-width: 1024px) {
+  .dub-qr-menu .barba-container > .item-page__arrow.prev-btn,
+  .dub-qr-menu .barba-container > .item-page__arrow.next-btn {
+    top: auto !important;
+    /* Низ счётчика 0.7rem + его отступ 2rem + половина строки 33.6px − половина высоты стрелки. */
+    bottom: calc(0.7rem + 2rem + 16.8px - (2rem + 1.42857rem) / 2) !important;
+    align-items: center !important;
+  }
+}
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .dub-qr-menu .card__center-align > .item-page__arrow.prev-btn,
+  .dub-qr-menu .card__center-align > .item-page__arrow.next-btn {
+    top: auto !important;
+    /* Низ счётчика 2px + половина строки 21.6px − половина высоты стрелки 22.8px. */
+    bottom: calc(2px + 21.6px / 2 - 22.8px / 2) !important;
+    align-items: center !important;
+  }
+}
+
+/* Стрелки листания: мягкое золотое свечение при наведении. */
+body:has(#app) .dub-qr-menu a.item-page__arrow:hover,
+.dub-qr-menu a.item-page__arrow.is--kitchen:hover,
+.dub-qr-menu a.item-page__arrow.is--bar:hover,
+.dub-qr-menu a.item-page__arrow.is--wine:hover {
+  color: #C6A443 !important;
+  filter: drop-shadow(0 0 6px rgba(198, 164, 67, 0.75)) drop-shadow(0 0 14px rgba(198, 164, 67, 0.4)) !important;
+}
+.dub-qr-menu a.item-page__arrow:hover .item-page__arrow-icon,
+.dub-qr-menu a.item-page__arrow:hover .item-page__arrow-icon svg {
+  color: inherit !important;
+}
