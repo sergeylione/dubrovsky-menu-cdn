@@ -1226,7 +1226,57 @@ let desktopScrollSpyHandler = null;
 let desktopScrollSpyRaf = 0;
 let desktopScrollSpyLockUntil = 0;
 
+let desktopFixedHeaderObserver = null;
+let desktopFixedHeaderFrame = 0;
+
+function desktopHeaderHeight() {
+  const nav = document.querySelector(".body--is-categories.is--desktop-scroll .navbar.kitchen-navbar");
+  if (nav) return Math.ceil(Math.max(nav.getBoundingClientRect().height, nav.getBoundingClientRect().bottom));
+  return 50;
+}
+
+function syncDesktopFixedHeader() {
+  if (!isDesktopScrollMenu()) return;
+  const root = document.querySelector(".body--is-categories.is--desktop-scroll");
+  if (!root) return;
+  const nav = root.querySelector(".navbar.kitchen-navbar");
+  const side = root.querySelector(":scope > .sidebar");
+  if (!nav) return;
+  const sideWidth = side ? side.getBoundingClientRect().right : 176;
+  const left = (sideWidth > 0 ? sideWidth : 176) + "px";
+  if (root.style.getPropertyValue("--dub-fixed-sidebar-width") !== left) {
+    root.style.setProperty("--dub-fixed-sidebar-width", left);
+  }
+  const height = Math.ceil(nav.getBoundingClientRect().height) + "px";
+  if (root.style.getPropertyValue("--dub-fixed-header-height") !== height) {
+    root.style.setProperty("--dub-fixed-header-height", height);
+  }
+}
+
+function observeDesktopFixedHeader() {
+  if (desktopFixedHeaderObserver) desktopFixedHeaderObserver.disconnect();
+  syncDesktopFixedHeader();
+  if (typeof ResizeObserver !== "undefined") {
+    if (!desktopFixedHeaderObserver) desktopFixedHeaderObserver = new ResizeObserver(syncDesktopFixedHeader);
+    const root = document.querySelector(".body--is-categories.is--desktop-scroll");
+    if (root) {
+      const nav = root.querySelector(".navbar.kitchen-navbar");
+      const side = root.querySelector(":scope > .sidebar");
+      if (nav) desktopFixedHeaderObserver.observe(nav);
+      if (side) desktopFixedHeaderObserver.observe(side);
+    }
+  }
+  cancelAnimationFrame(desktopFixedHeaderFrame);
+  desktopFixedHeaderFrame = requestAnimationFrame(() => {
+    desktopFixedHeaderFrame = 0;
+    syncDesktopFixedHeader();
+  });
+}
+window.addEventListener("resize", syncDesktopFixedHeader);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncDesktopFixedHeader);
+
 function cleanupDesktopScrollSpy() {
+  if (desktopFixedHeaderObserver) desktopFixedHeaderObserver.disconnect();
   cancelDesktopSmoothScroll();
   if (desktopScrollSpyHandler) {
     window.removeEventListener("scroll", desktopScrollSpyHandler);
@@ -1253,8 +1303,8 @@ function scrollToDesktopCategory(catId, smooth = true) {
   const target = sections.find((el) => el.dataset.cat === catId);
   if (!target) return;
   const getTargetY = () => {
-    const nav = document.querySelector(".navbar.kitchen-navbar");
-    const navH = nav ? Math.ceil(nav.getBoundingClientRect().height) : 64;
+    syncDesktopFixedHeader();
+    const navH = desktopHeaderHeight();
     const offset = navH + 20;
     const raw = Math.round(target.getBoundingClientRect().top + window.scrollY - offset);
     const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
@@ -1392,6 +1442,7 @@ function renderCatalog(sectionId) {
       ${searchPanel()}
       ${orderPanel()}`;
 
+    observeDesktopFixedHeader();
     bindDesktopCatalog(section);
     bindCatalogPhotoHover();
     restoreCategoryListScroll(categoryScroll);
@@ -1501,8 +1552,8 @@ function bindDesktopCatalog(section) {
       if (Date.now() < desktopScrollSpyLockUntil) return;
       const sections = [...document.querySelectorAll(".dub-cat-section")];
       if (!sections.length) return;
-      const nav = document.querySelector(".navbar.kitchen-navbar");
-      const navH = nav ? Math.ceil(nav.getBoundingClientRect().height) : 64;
+      syncDesktopFixedHeader();
+      const navH = desktopHeaderHeight();
       const threshold = navH + 36;
       const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
       let currentCat = sections[0].dataset.cat;
