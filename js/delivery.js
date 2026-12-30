@@ -597,10 +597,10 @@
       const qs = new URLSearchParams(location.search);
       const qm = qs.get("mode");
       if (qm === "delivery" || qm === "dinein") {
-        localStorage.setItem(STORAGE_MODE, qm);
+        sessionStorage.setItem(STORAGE_MODE, qm);
         return qm;
       }
-      const saved = localStorage.getItem(STORAGE_MODE);
+      const saved = sessionStorage.getItem(STORAGE_MODE);
       return saved === "delivery" ? "delivery" : "dinein";
     } catch {
       return "dinein";
@@ -609,7 +609,7 @@
 
   function saveMode() {
     try {
-      localStorage.setItem(STORAGE_MODE, dlv.mode);
+      sessionStorage.setItem(STORAGE_MODE, dlv.mode);
     } catch {}
   }
 
@@ -740,12 +740,12 @@
 
   function isAlcoholicDish(dish) {
     if (!dish) return false;
-    if (dish.section === "kitchen") return false;
+    if (dish.section === "wine") return true;
+    if (dish.section === "kitchen") {
+      return dish.id === "царский-борщ-с-водкой";
+    }
     const cat = String(dish.category || "").toUpperCase();
     const grp = String(dish.group || "").toUpperCase();
-    if (dish.section === "wine") {
-      return !cat.includes("БЕЗАЛКОГОЛЬН");
-    }
     if (dish.section === "bar") {
       if (grp === "БЕЗАЛКОГОЛЬНЫЕ НАПИТКИ" || grp === "ГОРЯЧИЕ НАПИТКИ") return false;
       if (cat.includes("БЕЗАЛКОГОЛЬН")) return false;
@@ -1741,6 +1741,8 @@
     if (nextMode === "dinein") {
       dlv.drawerOpen = false;
     }
+    document.body.classList.toggle("is--dlv-delivery", nextMode === "delivery");
+    window.dispatchEvent(new CustomEvent("dub-delivery-mode-changed", { detail: { mode: nextMode } }));
     syncAll();
   }
 
@@ -2521,6 +2523,7 @@
   /* ---------- Public Controller ---------- */
   window.DUBROVSKY_DELIVERY = {
     setMode,
+    isAlcoholicDish,
     addItem: (id, qty = 1) => changeQty(id, qty),
     setCart: (map) => {
       dlv.cart = Object.assign({}, map);

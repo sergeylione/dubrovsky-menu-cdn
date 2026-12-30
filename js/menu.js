@@ -130,6 +130,7 @@ const state = {
   category: null,
   group: null,
   searchOpen: false,
+  desktopSearchOpen: false,
   query: "",
   cart: loadCart(),
   orderOpen: false,
@@ -728,7 +729,7 @@ function tweenDishBackground(dish, duration = 1) {
 }
 
 function sidebar(active) {
-  const items = state.data.sections
+  const items = visibleSections()
     .map((s) => {
       const current = s.id === active ? ' aria-current="page" class="sidebar__menu-item w-inline-block w--current"' : ' class="sidebar__menu-item w-inline-block"';
       return `<li><a id="${s.id}-link" href="${s.href}"${current}><div class="sidebar__link-text is--out">${sectionTitle(s)}</div></a></li>`;
@@ -762,12 +763,13 @@ function sidebar(active) {
     </div>`;
 }
 
-function navbar(section, showLayout, activeCat) {
-  const selected = activeCat || (!state.showAll && (state.category || section.categories[0]?.id));
-  const cats = (section.categories || [])
+function navbar(section, showLayout, activeCat, overrideCats) {
+  const catList = Array.isArray(overrideCats) ? overrideCats : (section.categories || []);
+  const selected = activeCat || (!state.showAll && (state.category || catList[0]?.id));
+  const cats = catList
     .map((c) => {
       const active = selected === c.id ? " is--active" : "";
-      return `<li class="categories__name-list-item"><p class="categories__name is--kitchen${active}" data-cat="${c.id}">${catTitle(c)}</p></li>`;
+      return `<li class="categories__name-list-item"><p class="categories__name is--kitchen${active}" data-cat="${escAttr(c.id)}">${catTitle(c)}</p></li>`;
     })
     .join("");
   const layout = showLayout
@@ -786,8 +788,9 @@ function cardHtml(dish, index) {
   const cardBg = `;${studioStyle(studioBg(dish))}`;
   const studio = " is--studio";
   const tea = teaBg(dish) ? " is--tea" : "";
+  const imgLoading = index < 6 ? "eager" : "lazy";
   const bg = dish.photo
-    ? `<div class="item__image is--bg${fit}${studio}${tea}"${cardPhotoStyle(dish.photo, cardBg)}><img class="${photoClass}" src="${dubAsset(dish.photo)}" alt=""></div>`
+    ? `<div class="item__image is--bg${fit}${studio}${tea}"${cardPhotoStyle(dish.photo, cardBg)}><img class="${photoClass}" src="${dubAsset(dish.photo)}" alt="" loading="${imgLoading}" decoding="async"></div>`
     : `<div class="item__image is--bg is--studio"${cardPhotoStyle("", cardBg)}></div>`;
   return `
     <div role="listitem" class="category__item--new is--recommendation item-parent is--new is--kitchen w-dyn-item" style="animation-delay:${Math.min(index, 8) * 0.05}s">
@@ -824,7 +827,7 @@ function searchPanel() {
   const q = state.query.trim().toLowerCase();
   const hits = !q
     ? []
-    : allDishes().filter((d) => `${dishName(d)} ${dishDesc(d)} ${d.name} ${d.description || ""} ${d.category}`.toLowerCase().includes(q));
+    : allDishes().filter((d) => (!isDeliveryMode() || !isAlcoholicDish(d)) && matchesSearchQuery(d, q));
   const list = hits.length
     ? hits
         .slice(0, 40)
@@ -1025,6 +1028,111 @@ function phoneMenu() {
   return window.matchMedia("(max-width: 767px)").matches;
 }
 
+function isDesktopScrollMenu() {
+  return window.innerWidth >= 1200;
+}
+
+function escAttr(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function isDeliveryMode() {
+  try {
+    if (window.DUBROVSKY_DELIVERY && typeof window.DUBROVSKY_DELIVERY.getState === "function") {
+      return window.DUBROVSKY_DELIVERY.getState().mode === "delivery";
+    }
+    if (document.body && document.body.classList.contains("is--dlv-delivery")) return true;
+    const qm = new URLSearchParams(location.search).get("mode");
+    if (qm === "delivery") return true;
+    if (qm === "dinein") return false;
+    return sessionStorage.getItem("dub-delivery-mode") === "delivery";
+  } catch {
+    return false;
+  }
+}
+
+function isAlcoholicDish(dish) {
+  if (!dish) return false;
+  if (window.DUBROVSKY_DELIVERY && typeof window.DUBROVSKY_DELIVERY.isAlcoholicDish === "function") {
+    return window.DUBROVSKY_DELIVERY.isAlcoholicDish(dish);
+  }
+  if (dish.section === "wine") return true;
+  if (dish.section === "kitchen") return dish.id === "царский-борщ-с-водкой";
+  const cat = String(dish.category || "").toUpperCase();
+  const grp = String(dish.group || "").toUpperCase();
+  if (dish.section === "bar") {
+    if (grp === "БЕЗАЛКОГОЛЬНЫЕ НАПИТКИ" || grp === "ГОРЯЧИЕ НАПИТКИ") return false;
+    if (cat.includes("БЕЗАЛКОГОЛЬН")) return false;
+    return true;
+  }
+  return false;
+}
+
+function visibleSections() {
+  const sections = (state.data && state.data.sections) || [];
+  if (!isDeliveryMode()) return sections;
+  return sections.filter((s) => s.id !== "wine");
+}
+
+function matchesSearchQuery(dish, rawQuery) {
+  const q = String(rawQuery || "").trim().toLowerCase();
+  if (!q) return true;
+  const sec = sectionById(dish.section);
+  const catObj = sec ? (sec.categories || []).find((c) => c.id === dish.category) : null;
+  const hay = [
+    dishName(dish),
+    dishDesc(dish),
+    dishComposition(dish),
+    dish.name,
+    dish.description,
+    dish.composition,
+    dish.category,
+    catObj ? catTitle(catObj) : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return hay.includes(q);
+}
+
+function visibleCategoryGroups(section) {
+  const delivery = isDeliveryMode();
+  const q = String(state.query || "").trim();
+  const groups = [];
+  for (const cat of section.categories || []) {
+    const items = (section.dishes || []).filter(
+      (d) =>
+        d.category === cat.id &&
+        (!delivery || !isAlcoholicDish(d)) &&
+        (!q || matchesSearchQuery(d, q))
+    );
+    if (items.length > 0) {
+      groups.push({ cat, dishes: items });
+    }
+  }
+  return groups;
+}
+
+function desktopSearchBarHtml(section, matchCount) {
+  if (!state.desktopSearchOpen && !state.query.trim()) return "";
+  const q = escAttr(state.query);
+  const countLabel = state.query.trim()
+    ? `<span class="dub-desktop-search__count">${matchCount}</span>`
+    : "";
+  return `
+    <div class="dub-desktop-search" id="dub-desktop-search">
+      <div class="dub-desktop-search__inner">
+        <input id="dub-desktop-search-input" class="dub-desktop-search__input" type="search" placeholder="${escAttr(ui("searchPlaceholder"))}" value="${q}" autocomplete="off" />
+        ${countLabel}
+        <button type="button" class="dub-desktop-search__close" id="dub-desktop-search-close" aria-label="${escAttr(ui("close"))}">×</button>
+      </div>
+    </div>`;
+}
+
 function phoneHomeHtml() {
   const bandColors = { snacks: "#8A867C", hot: "#1E3524", drinks: "#8E6C34", desserts: "#896649", wine: "#5E232B" };
   const bands = HOME_BLOCKS.map((block) => {
@@ -1114,21 +1222,113 @@ function filteredDishes(section) {
   return section.dishes.filter((d) => !cat || d.category === cat);
 }
 
+let desktopScrollSpyHandler = null;
+let desktopScrollSpyRaf = 0;
+let desktopScrollSpyLockUntil = 0;
+
+function cleanupDesktopScrollSpy() {
+  cancelDesktopSmoothScroll();
+  if (desktopScrollSpyHandler) {
+    window.removeEventListener("scroll", desktopScrollSpyHandler);
+    desktopScrollSpyHandler = null;
+  }
+  if (desktopScrollSpyRaf) {
+    cancelAnimationFrame(desktopScrollSpyRaf);
+    desktopScrollSpyRaf = 0;
+  }
+}
+
+let desktopSmoothScrollRaf = 0;
+
+function cancelDesktopSmoothScroll() {
+  if (desktopSmoothScrollRaf) {
+    cancelAnimationFrame(desktopSmoothScrollRaf);
+    desktopSmoothScrollRaf = 0;
+  }
+}
+
+function scrollToDesktopCategory(catId, smooth = true) {
+  cancelDesktopSmoothScroll();
+  const sections = [...document.querySelectorAll(".dub-cat-section")];
+  const target = sections.find((el) => el.dataset.cat === catId);
+  if (!target) return;
+  const getTargetY = () => {
+    const nav = document.querySelector(".navbar.kitchen-navbar");
+    const navH = nav ? Math.ceil(nav.getBoundingClientRect().height) : 64;
+    const offset = navH + 20;
+    const raw = Math.round(target.getBoundingClientRect().top + window.scrollY - offset);
+    const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    return Math.max(0, Math.min(maxY, raw));
+  };
+  if (!smooth) {
+    desktopScrollSpyLockUntil = Date.now() + 150;
+    window.scrollTo(0, getTargetY());
+    return;
+  }
+  const startY = window.scrollY;
+  const endY = getTargetY();
+  const dist = endY - startY;
+  if (Math.abs(dist) < 4) {
+    window.scrollTo(0, endY);
+    return;
+  }
+  const duration = Math.min(620, Math.max(260, Math.round(Math.abs(dist) * 0.08)));
+  const startTime = performance.now();
+  desktopScrollSpyLockUntil = Date.now() + duration + 250;
+  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+  const step = (now) => {
+    const p = Math.min(1, (now - startTime) / duration);
+    const currentEndY = getTargetY();
+    const y = Math.round(startY + (currentEndY - startY) * easeOutCubic(p));
+    window.scrollTo(0, y);
+    if (p < 1) {
+      desktopSmoothScrollRaf = requestAnimationFrame(step);
+    } else {
+      desktopSmoothScrollRaf = 0;
+      window.scrollTo(0, getTargetY());
+      desktopScrollSpyLockUntil = Date.now() + 180;
+      setActiveDesktopCategory(catId, true);
+    }
+  };
+  desktopSmoothScrollRaf = requestAnimationFrame(step);
+}
+
+function setActiveDesktopCategory(catId, smoothBar = true) {
+  if (!catId) return;
+  state.category = catId;
+  document.querySelectorAll(".categories__name").forEach((el) => {
+    el.classList.toggle("is--active", el.dataset.cat === catId);
+  });
+  revealActiveCategory(smoothBar);
+}
+
 function renderCatalog(sectionId) {
+  cleanupDesktopScrollSpy();
+  if (isDeliveryMode() && sectionId === "wine") {
+    const kitchen = sectionById("kitchen");
+    if (kitchen) {
+      replaceMenuUrl(kitchen.href);
+      renderCatalog("kitchen");
+      return;
+    }
+  }
   const section = sectionById(sectionId);
   const queryCat = new URLSearchParams(routeState().query).get("cat");
+  let initialScrollCat = null;
   if (queryCat) {
     const resolved = resolveCategory(section, queryCat);
     if (resolved.id) {
       state.showAll = false;
       state.category = resolved.id;
       state.group = null;
+      initialScrollCat = resolved.id;
     } else {
       const group = kitchenGroupFromAlias(section, queryCat);
       if (group) {
         state.group = Object.keys(KITCHEN_GROUPS).find((id) => KITCHEN_GROUPS[id] === group) || null;
         state.showAll = false;
         if (!group.cats.includes(state.category)) state.category = group.cats[0];
+        initialScrollCat = state.category;
       } else {
         state.showAll = resolved.all;
         state.category = resolved.id;
@@ -1144,13 +1344,72 @@ function renderCatalog(sectionId) {
   if (!state.showAll && state.category && !section.categories.some((c) => c.id === state.category)) {
     state.category = section.categories[0]?.id || null;
   }
-  const cat = state.showAll ? null : section.categories.find((c) => c.id === state.category) || section.categories[0];
-  const dishes = filteredDishes(section);
+
   const pos = state.layout === "grid" ? " is--card-position" : "";
   const categoryScroll = categoryListScroll();
   document.body.className = "";
+  if (isDeliveryMode()) document.body.classList.add("is--dlv-delivery");
   document.body.style.overflow = "auto";
   paintBodyBackground("#131312");
+
+  // Desktop (>= 1200px): continuous vertical scroll feed + sticky category bar + scroll-spy
+  if (isDesktopScrollMenu()) {
+    const groups = visibleCategoryGroups(section);
+    const visibleCats = groups.map((g) => g.cat);
+    const totalDishes = groups.reduce((sum, g) => sum + g.dishes.length, 0);
+    if (!visibleCats.some((c) => c.id === state.category)) {
+      state.category = visibleCats[0]?.id || null;
+    }
+    let globalIdx = 0;
+    const feedHtml = groups.length
+      ? groups
+          .map((g, idx) => {
+            const divider = idx > 0 ? '<div class="dub-cat-divider" aria-hidden="true"></div>' : "";
+            const cardsHtml = g.dishes.map((d) => cardHtml(d, globalIdx++)).join("");
+            return `
+              ${divider}
+              <section class="dub-cat-section" data-cat="${escAttr(g.cat.id)}" id="dub-cat-${idx}">
+                <div class="list__info-container">
+                  <div class="list__section-title-container"><h2 class="list__section-title">${catTitle(g.cat)}</h2></div>
+                </div>
+                <div class="w-dyn-list"><div positionvalue="cardsPosition" role="list" class="category__list is--recommended is--new w-dyn-items${pos}">${cardsHtml}</div></div>
+              </section>`;
+          })
+          .join("")
+      : `<p class="dub-empty">${state.query.trim() ? ui("searchEmpty") : ui("emptySection")}</p>`;
+
+    $("#app").innerHTML = `
+      <div class="body--is-categories is--desktop-scroll">
+        ${sidebar(section.id)}
+        <div class="dub-catalog-main">
+          ${navbar(section, true, state.category, visibleCats)}
+          <div class="categories-items">
+            ${desktopSearchBarHtml(section, totalDishes)}
+            ${feedHtml}
+          </div>
+        </div>
+      </div>
+      ${searchPanel()}
+      ${orderPanel()}`;
+
+    bindDesktopCatalog(section);
+    bindCatalogPhotoHover();
+    restoreCategoryListScroll(categoryScroll);
+    revealActiveCategory(false);
+    revealCards();
+    fitCardPhotos();
+    if (initialScrollCat && visibleCats.some((c) => c.id === initialScrollCat)) {
+      requestAnimationFrame(() => {
+        setActiveDesktopCategory(initialScrollCat, false);
+        scrollToDesktopCategory(initialScrollCat, false);
+      });
+    }
+    return;
+  }
+
+  // Tablet / Phone (< 1200px): untouched original layout
+  const cat = state.showAll ? null : section.categories.find((c) => c.id === state.category) || section.categories[0];
+  const dishes = filteredDishes(section);
   $("#app").innerHTML = `
     <div class="body--is-categories">
       ${mobileBrandHeaderHtml({ noLang: phoneMenu() })}
@@ -1175,7 +1434,7 @@ function renderCatalog(sectionId) {
   bindCatalog(section);
   bindCatalogPhotoHover();
   restoreCategoryListScroll(categoryScroll);
-  revealActiveCategory();
+  revealActiveCategory(false);
   revealCards();
   fitCardPhotos();
 }
@@ -1194,17 +1453,131 @@ function restoreCategoryListScroll(scrollLeft) {
   list.scrollLeft = Math.max(0, Math.min(max, scrollLeft));
 }
 
-function revealActiveCategory() {
+function revealActiveCategory(smooth = false) {
   const active = document.querySelector(".categories__name.is--active");
   const list = document.querySelector("ul.categories__name-list");
   const nav = document.querySelector(".navbar");
   if (!active) return;
-  const scroller = list && list.scrollWidth > list.clientWidth + 2 ? list : nav;
-  if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 2) return;
+  const scroller = list && list.scrollWidth > list.clientWidth + 1 ? list : nav;
+  if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) return;
   const item = active.getBoundingClientRect();
   const box = scroller.getBoundingClientRect();
-  if (item.left < box.left + 8) scroller.scrollLeft -= box.left + 8 - item.left;
-  else if (item.right > box.right - 8) scroller.scrollLeft += item.right - (box.right - 8);
+  const pad = 28;
+  let nextLeft = scroller.scrollLeft;
+  if (item.left < box.left + pad) {
+    nextLeft -= box.left + pad - item.left;
+  } else if (item.right > box.right - pad) {
+    nextLeft += item.right - (box.right - pad);
+  } else {
+    return;
+  }
+  const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+  nextLeft = Math.max(0, Math.min(max, nextLeft));
+  if (smooth && typeof scroller.scrollTo === "function") {
+    scroller.scrollTo({ left: nextLeft, behavior: "smooth" });
+  } else {
+    scroller.scrollLeft = nextLeft;
+  }
+}
+
+function bindDesktopCatalog(section) {
+  // 1. Anchor smooth-scroll on category click (never hides other categories)
+  document.querySelectorAll(".categories__name").forEach((el) => {
+    el.addEventListener("click", () => {
+      const catId = el.dataset.cat;
+      if (!catId) return;
+      setActiveDesktopCategory(catId, true);
+      scrollToDesktopCategory(catId, true);
+      const slug = section.categories.find((c) => c.id === catId)?.slug || slugify(catId);
+      replaceMenuUrl(`${section.href}?cat=${encodeURIComponent(slug)}`);
+    });
+  });
+
+  // 2. Scroll-spy: highlight currently visible category & auto-scroll horizontal strip
+  desktopScrollSpyHandler = () => {
+    if (desktopScrollSpyRaf) return;
+    desktopScrollSpyRaf = requestAnimationFrame(() => {
+      desktopScrollSpyRaf = 0;
+      if (Date.now() < desktopScrollSpyLockUntil) return;
+      const sections = [...document.querySelectorAll(".dub-cat-section")];
+      if (!sections.length) return;
+      const nav = document.querySelector(".navbar.kitchen-navbar");
+      const navH = nav ? Math.ceil(nav.getBoundingClientRect().height) : 64;
+      const threshold = navH + 36;
+      const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
+      let currentCat = sections[0].dataset.cat;
+      if (nearBottom) {
+        currentCat = sections[sections.length - 1].dataset.cat;
+      } else {
+        for (const secEl of sections) {
+          if (secEl.getBoundingClientRect().top <= threshold) {
+            currentCat = secEl.dataset.cat;
+          } else {
+            break;
+          }
+        }
+      }
+      if (currentCat && currentCat !== state.category) {
+        setActiveDesktopCategory(currentCat, true);
+      }
+    });
+  };
+  window.addEventListener("scroll", desktopScrollSpyHandler, { passive: true });
+
+  // 3. Layout switcher (list / grid)
+  document.querySelectorAll(".navbar__layout-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (state.animating) return;
+      const nextLayout = btn.getAttribute("layoutbtn") === "smallCards" ? "grid" : "list";
+      if (state.layout === nextLayout) return;
+      const keepY = window.scrollY;
+      state.layout = nextLayout;
+      renderCatalog(section.id);
+      window.scrollTo(0, keepY);
+    });
+  });
+
+  // 4. Inline desktop search bar input & close
+  const searchInput = $("#dub-desktop-search-input");
+  if (searchInput) {
+    searchInput.addEventListener("input", (e) => {
+      state.query = e.target.value;
+      const pos = e.target.selectionStart || state.query.length;
+      renderCatalog(section.id);
+      const nextInput = $("#dub-desktop-search-input");
+      if (nextInput) {
+        nextInput.focus();
+        try { nextInput.setSelectionRange(pos, pos); } catch {}
+      }
+    });
+  }
+  const searchClose = $("#dub-desktop-search-close");
+  if (searchClose) {
+    searchClose.addEventListener("click", (e) => {
+      e.preventDefault();
+      state.query = "";
+      state.desktopSearchOpen = false;
+      renderCatalog(section.id);
+    });
+  }
+
+  bindChrome();
+
+  // On desktop catalog, clicking sidebar "поиск" opens inline feed search
+  const sidebarSearch = $("#search-link");
+  if (sidebarSearch) {
+    const clone = sidebarSearch.cloneNode(true);
+    sidebarSearch.replaceWith(clone);
+    clone.addEventListener("click", (e) => {
+      e.preventDefault();
+      state.desktopSearchOpen = true;
+      renderCatalog(section.id);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      requestAnimationFrame(() => {
+        $("#dub-desktop-search-input")?.focus();
+      });
+    });
+  }
 }
 
 function bindCatalog(section) {
@@ -1825,6 +2198,12 @@ function onEsc(e) {
     state.orderOpen = false;
     closeOverlay($("#search-panel"));
     closeOverlay($("#order-panel"));
+    if (state.desktopSearchOpen || state.query) {
+      state.desktopSearchOpen = false;
+      state.query = "";
+      const route = parseRoute();
+      if (route.page === "catalog" && isDesktopScrollMenu()) renderCatalog(route.section);
+    }
   }
 }
 
@@ -2331,6 +2710,8 @@ function dishIdFromUrl(url) {
 
 function go(url, instant = false) {
   state.searchOpen = false;
+  state.desktopSearchOpen = false;
+  state.query = "";
   const current = parseRoute();
   const nextId = dishIdFromUrl(url);
   if (!instant && current.page === "dish" && nextId) {
@@ -2354,6 +2735,7 @@ function go(url, instant = false) {
   pageFade(() => {
     pushMenuUrl(url);
     if (nextId) state.detailQty = 1;
+    if (!nextId && !String(url || "").includes("cat=")) window.scrollTo(0, 0);
     render();
   }, backgroundForUrl(url));
 }
@@ -2443,6 +2825,43 @@ document.addEventListener(
 
 window.matchMedia("(max-width: 1023px)").addEventListener("change", () => {
   if (state.data) render();
+});
+window.matchMedia("(min-width: 1200px)").addEventListener("change", () => {
+  if (state.data) render();
+});
+window.addEventListener("dub-delivery-mode-changed", (e) => {
+  if (!state.data) return;
+  const mode = e && e.detail ? e.detail.mode : (isDeliveryMode() ? "delivery" : "dinein");
+  const route = parseRoute();
+  if (mode === "delivery") {
+    if (route.page === "catalog" && route.section === "wine") {
+      const kitchen = sectionById("kitchen");
+      if (kitchen) {
+        replaceMenuUrl(kitchen.href);
+        renderCatalog("kitchen");
+        return;
+      }
+    }
+    if (route.page === "dish") {
+      const d = dishById(route.id);
+      if (d && isAlcoholicDish(d)) {
+        const kitchen = sectionById("kitchen");
+        if (kitchen) {
+          replaceMenuUrl(kitchen.href);
+          renderCatalog("kitchen");
+          return;
+        }
+      }
+    }
+  }
+  if (route.page === "catalog") {
+    const keepY = window.scrollY;
+    renderCatalog(route.section);
+    if (mode === "delivery") window.scrollTo(0, 0);
+    else window.scrollTo(0, keepY);
+  } else {
+    render();
+  }
 });
 
 Promise.all([

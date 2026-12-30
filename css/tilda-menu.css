@@ -13386,3 +13386,147 @@ body:has(#app) #app .dub-section-bar a.dub-section-bar__link.is--current,
 .dub-lang--desktop-home {
   display: none !important;
 }
+
+
+/* === CA-60 Desktop Continuous Scroll & Sticky Category Bar (>= 1200px) === */
+@media (min-width: 1200px) {
+  .body--is-categories.is--desktop-scroll {
+    display: flex;
+    align-items: flex-start;
+    min-height: 100vh;
+    background-color: #131312;
+  }
+
+  .body--is-categories.is--desktop-scroll > .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    z-index: 30;
+    flex: 0 0 176px;
+  }
+
+  .body--is-categories.is--desktop-scroll > .dub-catalog-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-x: clip;
+  }
+
+  .body--is-categories.is--desktop-scroll .navbar.kitchen-navbar {
+    position: sticky;
+    top: 0;
+    left: auto;
+    right: auto;
+    width: 100%;
+    z-index: 25;
+    padding-left: 2.08333rem;
+    padding-right: 1.6rem;
+    background-color: rgba(19, 19, 18, 0.96);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(241, 233, 218, 0.08);
+  }
+
+  .body--is-categories.is--desktop-scroll .categories__name-list {
+    padding-left: 0;
+    padding-right: 32px;
+    gap: 24px;
+  }
+
+  .body--is-categories.is--desktop-scroll .categories__name-list-item {
+    flex: 0 0 auto;
+  }
+
+  .body--is-categories.is--desktop-scroll .categories__name {
+    white-space: nowrap;
+    transition: color 0.2s ease, text-shadow 0.2s ease;
+  }
+
+  .body--is-categories.is--desktop-scroll .categories__name:hover,
+  .body--is-categories.is--desktop-scroll .categories__name.is--active {
+    color: #C6A443;
+    text-shadow: 0 0 14px rgba(198, 164, 67, 0.42);
+  }
+
+  .body--is-categories.is--desktop-scroll .categories-items {
+    padding-top: 1.75rem;
+    padding-bottom: 4.5rem;
+  }
+
+  .body--is-categories.is--desktop-scroll .dub-cat-section {
+    scroll-margin-top: 84px;
+  }
+
+  .body--is-categories.is--desktop-scroll .dub-cat-divider {
+    height: 1px;
+    width: 100%;
+    background: linear-gradient(
+      90deg,
+      rgba(198, 164, 67, 0.3) 0%,
+      rgba(241, 233, 218, 0.12) 55%,
+      rgba(241, 233, 218, 0) 100%
+    );
+    margin: 3.2rem 0 2.1rem;
+  }
+
+  .body--is-categories.is--desktop-scroll .dub-cat-section .list__info-container {
+    margin-bottom: 1.35rem;
+  }
+
+  .body--is-categories.is--desktop-scroll .dub-desktop-search {
+    margin-bottom: 1.75rem;
+  }
+
+  .body--is-categories.is--desktop-scroll .dub-desktop-search__inner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 560px;
+    padding: 10px 16px;
+    background: #181817;
+    border: 1px solid rgba(198, 164, 67, 0.38);
+    border-radius: 999px;
+  }
+
+  .body--is-categories.is--desktop-scroll .dub-desktop-search__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: transparent;
+    border: 0;
+    outline: none;
+    color: #F1E9DA;
+    font-family: Munterra, sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+  }
+
+  .body--is-categories.is--desktop-scroll .dub-desktop-search__input::placeholder {
+    color: rgba(241, 233, 218, 0.45);
+  }
+
+  .body--is-categories.is--desktop-scroll .dub-desktop-search__count {
+    font-family: Munterra, sans-serif;
+    font-size: 12px;
+    color: #C6A443;
+    opacity: 0.9;
+    flex: 0 0 auto;
+  }
+
+  .body--is-categories.is--desktop-scroll .dub-desktop-search__close {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: rgba(241, 233, 218, 0.65);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+    transition: color 0.2s ease, text-shadow 0.2s ease;
+  }
+
+  .body--is-categories.is--desktop-scroll .dub-desktop-search__close:hover {
+    color: #C6A443;
+    text-shadow: 0 0 12px rgba(198, 164, 67, 0.45);
+  }
+}
