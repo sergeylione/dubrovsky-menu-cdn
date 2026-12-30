@@ -674,7 +674,7 @@
       return;
     }
     var sec = form0.closest(".acc-sec");
-    if (sec) writeDom(function () { sec.insertAdjacentHTML("beforebegin", html); }, html);
+    if (sec) writeDom(function () { sec.insertAdjacentHTML("afterend", html); }, html);
   }
 
   /* ---------- Events ---------- */
