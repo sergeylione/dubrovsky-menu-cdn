@@ -253,3 +253,118 @@
   .loy-form { grid-template-columns: 1fr; }
   .loy-gender { height: 44px; }
 }
+
+/* ---------- Link existing card via SMS ---------- */
+.loy-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+
+.loy-mode__btn {
+  appearance: none;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(241, 233, 218, 0.18);
+  background: rgba(241, 233, 218, 0.04);
+  color: rgba(241, 233, 218, 0.8);
+  font-family: Munterra, sans-serif;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: box-shadow 0.24s ease, background-color 0.24s ease, color 0.24s ease, border-color 0.24s ease;
+}
+
+.loy-mode__btn.is--active {
+  background: #C6A443;
+  border-color: #C6A443;
+  color: #131312;
+}
+
+.loy-mode__btn:hover,
+.loy-mode__btn:focus-visible {
+  outline: none;
+  border-color: rgba(198, 164, 67, 0.7);
+  box-shadow: 0 0 16px rgba(198, 164, 67, 0.35);
+}
+
+.loy-link-hint {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+}
+
+.loy-field-full {
+  grid-column: 1 / -1;
+}
+
+.loy-otp-input {
+  letter-spacing: 0.32em;
+  text-align: center;
+  font-size: 20px;
+}
+
+.loy-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.loy-outline-btn {
+  background: transparent;
+  border-color: rgba(198, 164, 67, 0.55);
+  color: #F1E9DA;
+}
+
+.loy-link-change {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.loy-link-sub {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.loy-text-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: rgba(241, 233, 218, 0.72);
+  font-family: Munterra, sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+  transition: color 0.24s ease, box-shadow 0.24s ease;
+}
+
+.loy-text-btn:hover:not(:disabled),
+.loy-text-btn:focus-visible:not(:disabled) {
+  outline: none;
+  color: #C6A443;
+  box-shadow: 0 0 16px rgba(198, 164, 67, 0.28);
+}
+
+.loy-text-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media screen and (max-width: 767px) {
+  .loy-mode__btn { font-size: 13px; padding: 8px 6px; }
+  .loy-link-form [data-loy-link-submit],
+  .loy-link-form [data-loy-confirm-submit] { width: 100%; min-height: 44px; }
+  .loy-link-form:has([data-loy-cancel]) [data-loy-link-submit],
+  .loy-link-form:has([data-loy-cancel]) [data-loy-confirm-submit] { width: auto; flex: 1; }
+}

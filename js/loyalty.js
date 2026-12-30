@@ -159,6 +159,82 @@
     },
   };
 
+  Object.assign(I18N.ru, {
+    tabNew: "Новая карта",
+    tabLink: "У меня уже есть карта",
+    linkHint: "Укажите номер телефона, на который оформлена ваша карта в рестобаре «Дубровский», — мы отправим одноразовый код подтверждения по SMS.",
+    sendCode: "Получить код по SMS",
+    sendingCode: "Отправляем SMS…",
+    codeSent: function (m) { return "Код отправлен на " + m; },
+    smsCodeLabel: "код из sms",
+    smsCodePlaceholder: "0000",
+    confirmLink: "Подтвердить и привязать",
+    confirmingLink: "Проверяем код…",
+    resend: "Отправить повторно",
+    resendWait: function (sec) { return "Отправить повторно (" + sec + " с)"; },
+    changeNumber: "Изменить номер",
+    changeLink: "Сменить привязанный номер",
+    cancel: "Отмена",
+    errCode: "Введите 4 цифры кода из SMS.",
+    errCardNotFound: "Карта с этим номером не найдена. Оформите новую карту.",
+    errInvalidCode: "Неверный код из SMS.",
+    errOtpExpired: "Срок действия кода истёк. Запросите новый код.",
+    errTooMany: "Превышено число попыток. Запросите новый код.",
+    errCooldown: "Повторная отправка возможна через минуту.",
+    errSmsUnavailable: "Не удалось отправить SMS. Попробуйте позже.",
+    errLink: "Не удалось привязать карту. Попробуйте ещё раз.",
+  });
+  Object.assign(I18N.en, {
+    tabNew: "New card",
+    tabLink: "I already have a card",
+    linkHint: "Enter the phone number your Dubrovsky loyalty card is registered to — we will send a one-time confirmation code by SMS.",
+    sendCode: "Get SMS code",
+    sendingCode: "Sending SMS…",
+    codeSent: function (m) { return "Code sent to " + m; },
+    smsCodeLabel: "SMS code",
+    smsCodePlaceholder: "0000",
+    confirmLink: "Confirm and link",
+    confirmingLink: "Verifying code…",
+    resend: "Resend code",
+    resendWait: function (sec) { return "Resend code (" + sec + " s)"; },
+    changeNumber: "Change number",
+    changeLink: "Change linked phone number",
+    cancel: "Cancel",
+    errCode: "Enter the 4-digit SMS code.",
+    errCardNotFound: "No card was found for this phone number. Register a new card instead.",
+    errInvalidCode: "Invalid SMS code.",
+    errOtpExpired: "The code has expired. Request a new one.",
+    errTooMany: "Too many attempts. Request a new code.",
+    errCooldown: "Please wait a minute before requesting another code.",
+    errSmsUnavailable: "Could not send SMS. Please try again later.",
+    errLink: "Could not link the card. Please try again.",
+  });
+  Object.assign(I18N.ch, {
+    tabNew: "新会员卡",
+    tabLink: "我已有会员卡",
+    linkHint: "请输入您在 Dubrovsky 注册会员卡时使用的电话号码，我们将通过短信发送一次性验证码。",
+    sendCode: "获取短信验证码",
+    sendingCode: "正在发送短信…",
+    codeSent: function (m) { return "验证码已发送至 " + m; },
+    smsCodeLabel: "短信验证码",
+    smsCodePlaceholder: "0000",
+    confirmLink: "确认并绑定",
+    confirmingLink: "正在验证…",
+    resend: "重新发送",
+    resendWait: function (sec) { return "重新发送（" + sec + "秒）"; },
+    changeNumber: "更改号码",
+    changeLink: "更换绑定的电话号码",
+    cancel: "取消",
+    errCode: "请输入 4 位短信验证码。",
+    errCardNotFound: "未找到该手机号对应的会员卡，请注册新卡。",
+    errInvalidCode: "短信验证码不正确。",
+    errOtpExpired: "验证码已过期，请重新获取。",
+    errTooMany: "尝试次数过多，请重新获取验证码。",
+    errCooldown: "请等待一分钟后再重新发送。",
+    errSmsUnavailable: "无法发送短信，请稍后重试。",
+    errLink: "无法绑定会员卡，请重试。",
+  });
+
   var TRANSLIT = { "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e", "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch", "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya" };
 
   function lang() {
@@ -222,6 +298,11 @@
   var params = new URLSearchParams(location.search);
   var PREVIEW = params.has("loyalty") || params.has("level") || window.DUB_LOYALTY_PREVIEW === true;
   var state = { status: "idle", data: null, error: "", busy: false, formError: "", done: false };
+  var linkMode = params.get("loyalty") === "link";
+  var changingLink = false;
+  var linkStep = 1; // 1 = enter phone, 2 = enter 4-digit SMS code
+  var linkForm = { phone: "+7 ", code: "", maskedPhone: "", cooldownUntil: 0 };
+  var cooldownTimer = null;
   var form = { lastName: "", firstName: "", phone: "", gender: "", birthday: "", privacy: false, ads: false, touchedPhone: false };
 
   function account() {
@@ -262,6 +343,8 @@
       summAll: Number(d.summAll) || 0,
       cardUrl: d.cardUrl || "",
       holder: d.holder || "",
+      linkedPhone: d.linkedPhone || "",
+      isCustomPhone: Boolean(d.isCustomPhone),
     };
   }
 
@@ -387,11 +470,95 @@
       progress +
       (link ? '<div class="loy-card__actions">' + link + "</div>" : "") +
       "</div>" +
-      '<p class="loy-rules">' + esc(t("rules")) + "</p>"
+      '<p class="loy-rules">' + esc(t("rules")) + "</p>" +
+      '<div class="loy-link-change"><button type="button" class="acc-btn loy-outline-btn" data-loy-change>' + esc(t("changeLink")) + "</button></div>"
     );
   }
 
+  function cooldownLeft() {
+    if (!linkForm.cooldownUntil) return 0;
+    return Math.max(0, Math.ceil((linkForm.cooldownUntil - Date.now()) / 1000));
+  }
+
+  function updateCooldownDom() {
+    var btn = document.querySelector("[data-loy-resend]");
+    if (!btn) {
+      if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null; }
+      return;
+    }
+    var left = cooldownLeft();
+    if (left > 0) {
+      btn.disabled = true;
+      btn.textContent = t("resendWait")(left);
+    } else {
+      btn.disabled = false;
+      btn.textContent = t("resend");
+      if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null; }
+    }
+  }
+
+  function startCooldown(sec) {
+    linkForm.cooldownUntil = Date.now() + (Number(sec) || 60) * 1000;
+    if (cooldownTimer) clearInterval(cooldownTimer);
+    cooldownTimer = setInterval(updateCooldownDom, 1000);
+  }
+
+  function mapServerError(j, fallbackKey) {
+    var code = j && j.error;
+    if (code === "card_not_found") return t("errCardNotFound");
+    if (code === "invalid_code") return t("errInvalidCode");
+    if (code === "otp_expired") return t("errOtpExpired");
+    if (code === "too_many_attempts") return t("errTooMany");
+    if (code === "cooldown") return lang() === "ru" && j && j.message ? j.message : t("errCooldown");
+    if (code === "sms_unavailable") return t("errSmsUnavailable");
+    if (code === "invalid_phone") return t("errPhone");
+    if (lang() === "ru" && j && j.message) return String(j.message);
+    return t(fallbackKey || "errLink");
+  }
+
+  function tabsHtml() {
+    function tab(id, label, active) {
+      return '<button type="button" role="tab" class="loy-mode__btn' + (active ? " is--active" : "") + '" aria-selected="' + active + '" data-loy-mode="' + id + '">' + esc(label) + "</button>";
+    }
+    return '<div class="loy-mode" role="tablist" aria-label="' + esc(t("title")) + '">' +
+      tab("new", t("tabNew"), !linkMode) +
+      tab("link", t("tabLink"), linkMode) +
+      "</div>";
+  }
+
+  function linkHtml() {
+    var head = changingLink ? "" : tabsHtml();
+    if (linkStep === 2) {
+      var left = cooldownLeft();
+      return head +
+        '<form class="loy-form loy-link-form" data-loy-link-confirm novalidate>' +
+        '<p class="loy-invite__text loy-link-hint">' + esc(t("codeSent")(linkForm.maskedPhone || linkForm.phone)) + "</p>" +
+        '<div class="acc-field loy-field-full"><label class="acc-label" for="loy-sms-code">' + esc(t("smsCodeLabel")) + '</label>' +
+        '<input id="loy-sms-code" class="acc-input loy-otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="' + esc(t("smsCodePlaceholder")) + '" data-loy-link-field="code" value="' + esc(linkForm.code) + '"></div>' +
+        (state.formError ? '<p class="acc-error loy-error">' + esc(state.formError) + "</p>" : "") +
+        '<div class="acc-actions loy-actions loy-link-actions">' +
+        '<button type="submit" class="acc-btn" data-loy-confirm-submit' + (state.busy ? " disabled" : "") + ">" + esc(state.busy ? t("confirmingLink") : t("confirmLink")) + "</button>" +
+        (changingLink ? '<button type="button" class="acc-btn loy-outline-btn" data-loy-cancel>' + esc(t("cancel")) + "</button>" : "") +
+        "</div>" +
+        '<div class="loy-link-sub">' +
+        '<button type="button" class="loy-text-btn" data-loy-resend' + (left > 0 || state.busy ? " disabled" : "") + ">" + esc(left > 0 ? t("resendWait")(left) : t("resend")) + "</button>" +
+        '<button type="button" class="loy-text-btn" data-loy-edit-phone>' + esc(t("changeNumber")) + "</button>" +
+        "</div></form>";
+    }
+    return head +
+      '<form class="loy-form loy-link-form" data-loy-link-req novalidate>' +
+      '<p class="loy-invite__text loy-link-hint">' + esc(t("linkHint")) + "</p>" +
+      '<div class="acc-field loy-field-full"><label class="acc-label" for="loy-link-phone">' + esc(t("phone")) + '</label>' +
+      '<input id="loy-link-phone" class="acc-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 " data-loy-link-field="phone" value="' + esc(linkForm.phone || "+7 ") + '"></div>' +
+      (state.formError ? '<p class="acc-error loy-error">' + esc(state.formError) + "</p>" : "") +
+      '<div class="acc-actions loy-actions loy-link-actions">' +
+      '<button type="submit" class="acc-btn" data-loy-link-submit' + (state.busy ? " disabled" : "") + ">" + esc(state.busy ? t("sendingCode") : t("sendCode")) + "</button>" +
+      (changingLink ? '<button type="button" class="acc-btn loy-outline-btn" data-loy-cancel>' + esc(t("cancel")) + "</button>" : "") +
+      "</div></form>";
+  }
+
   function inviteHtml() {
+    if (linkMode) return linkHtml();
     var a = account() || {};
     var p = a.profile || {};
     if (!form.phone) {
@@ -409,6 +576,7 @@
     }
     var bronze = levelById("bronze");
     return (
+      tabsHtml() +
       '<div class="loy-invite">' +
       '<div class="loy-mini loy-card--bronze" style="--loy-bg:' + bronze.bg + ";--loy-fg:" + bronze.fg + '">' +
       '<img class="loy-mini__mark" src="' + loyaltyImage("logo-bronze.png") + '" alt="">' +
@@ -440,7 +608,7 @@
     var body;
     if (state.status === "loading" || state.status === "idle") body = '<p class="acc-muted">' + esc(t("loading")) + "</p>";
     else if (state.status === "error") body = '<p class="acc-error">' + esc(t("unavailable")) + '</p><div class="acc-actions"><button type="button" class="acc-btn acc-btn--ghost" data-loy-retry>' + esc(t("retry")) + "</button></div>";
-    else if (state.data && state.data.registered) body = cardHtml(state.data);
+    else if (state.data && state.data.registered) body = changingLink ? linkHtml() : cardHtml(state.data);
     else body = inviteHtml();
     return (
       '<section class="acc-sec loy-sec" data-loy-root data-loy-lang="' + lang() + '" data-loy-state="' + esc(state.status + (state.data && state.data.registered ? ":" + state.data.level : "")) + '">' +
@@ -617,6 +785,210 @@
       .catch(function () {
         state.busy = false;
         state.formError = t("errServer");
+        schedule();
+      });
+  }, true);
+
+  function requestSmsCode() {
+    state.formError = "";
+    if (digits(linkForm.phone).length !== 11) {
+      state.formError = t("errPhone");
+      schedule();
+      return;
+    }
+    state.busy = true;
+    schedule();
+    if (PREVIEW) {
+      setTimeout(function () {
+        state.busy = false;
+        var d = digits(linkForm.phone);
+        linkForm.maskedPhone = "+7 (•••) •••-••-" + d.slice(-2);
+        linkForm.code = "";
+        linkStep = 2;
+        startCooldown(60);
+        schedule();
+      }, 300);
+      return;
+    }
+    apiFetch("/api/loyalty/link/request", {
+      method: "POST",
+      headers: authHeaders(),
+      credentials: "omit",
+      body: JSON.stringify({ phone: "+" + digits(linkForm.phone) }),
+    })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .then(function (res) {
+        state.busy = false;
+        if (!res.ok) {
+          state.formError = mapServerError(res.j, "errLink");
+          schedule();
+          return;
+        }
+        var d = digits(linkForm.phone);
+        linkForm.maskedPhone = (res.j && res.j.maskedPhone) || ("+7 (•••) •••-••-" + d.slice(-2));
+        linkForm.code = "";
+        linkStep = 2;
+        startCooldown((res.j && res.j.cooldownSec) || 60);
+        schedule();
+      })
+      .catch(function () {
+        state.busy = false;
+        state.formError = t("errSmsUnavailable");
+        schedule();
+      });
+  }
+
+  function formatLinkField(el) {
+    var k = el.dataset.loyLinkField;
+    if (k === "phone") {
+      var d = digits(el.value);
+      if (d.charAt(0) === "7" || d.charAt(0) === "8") d = d.slice(1);
+      d = d.slice(0, 10);
+      el.value = d ? formatPhone("7" + d) : "+7 ";
+      linkForm.phone = el.value;
+      try { el.setSelectionRange(el.value.length, el.value.length); } catch (x) {}
+    } else if (k === "code") {
+      el.value = digits(el.value).slice(0, 4);
+      linkForm.code = el.value;
+    }
+  }
+
+  document.addEventListener("input", function (e) {
+    if (e.target && e.target.dataset && e.target.dataset.loyLinkField) formatLinkField(e.target);
+  });
+
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.dataset && e.target.dataset.loyLinkField) formatLinkField(e.target);
+  }, true);
+
+  document.addEventListener("focusin", function (e) {
+    var el = e.target;
+    if (el && el.dataset && el.dataset.loyLinkField === "phone" && (!el.value || el.value.indexOf("+7") !== 0)) {
+      el.value = "+7 ";
+      linkForm.phone = el.value;
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    var el = e.target;
+    if (!el || !el.dataset || el.dataset.loyLinkField !== "phone") return;
+    var s0 = el.selectionStart, e0 = el.selectionEnd;
+    if (s0 == null) return;
+    if ((e.key === "Backspace" && s0 <= 3 && e0 <= 3) || (e.key === "Delete" && s0 < 3 && e0 <= 3)) {
+      e.preventDefault();
+      try { el.setSelectionRange(Math.max(3, s0), Math.max(3, e0)); } catch (x) {}
+    }
+  }, true);
+
+  document.addEventListener("click", function (e) {
+    var target = e.target;
+    if (!target || !target.closest) return;
+    var mode = target.closest("[data-loy-mode]");
+    if (mode) {
+      e.preventDefault();
+      var old = mode.closest("[data-loy-root]").querySelector("[data-loy-form]");
+      if (old) readForm(old);
+      linkMode = mode.dataset.loyMode === "link";
+      state.formError = "";
+      schedule();
+      return;
+    }
+    if (target.closest("[data-loy-change]")) {
+      e.preventDefault();
+      changingLink = true;
+      linkStep = 1;
+      linkForm.phone = "+7 ";
+      linkForm.code = "";
+      linkForm.maskedPhone = "";
+      state.formError = "";
+      schedule();
+      return;
+    }
+    if (target.closest("[data-loy-cancel]")) {
+      e.preventDefault();
+      changingLink = false;
+      linkStep = 1;
+      state.formError = "";
+      if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null; }
+      schedule();
+      return;
+    }
+    if (target.closest("[data-loy-edit-phone]")) {
+      e.preventDefault();
+      linkStep = 1;
+      linkForm.code = "";
+      state.formError = "";
+      if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null; }
+      schedule();
+      return;
+    }
+    if (target.closest("[data-loy-resend]")) {
+      e.preventDefault();
+      if (cooldownLeft() > 0 || state.busy) return;
+      requestSmsCode();
+    }
+  }, true);
+
+  document.addEventListener("submit", function (e) {
+    var reqForm = e.target.closest && e.target.closest("[data-loy-link-req]");
+    if (reqForm) {
+      e.preventDefault();
+      var inp = reqForm.querySelector('[data-loy-link-field="phone"]');
+      if (inp) linkForm.phone = inp.value;
+      requestSmsCode();
+      return;
+    }
+    var confForm = e.target.closest && e.target.closest("[data-loy-link-confirm]");
+    if (!confForm) return;
+    e.preventDefault();
+    var cInp = confForm.querySelector('[data-loy-link-field="code"]');
+    if (cInp) linkForm.code = digits(cInp.value).slice(0, 4);
+    state.formError = "";
+    if (linkForm.code.length !== 4) {
+      state.formError = t("errCode");
+      schedule();
+      return;
+    }
+    state.busy = true;
+    schedule();
+    if (PREVIEW) {
+      setTimeout(function () {
+        state.busy = false;
+        state.data = Object.assign(demoCard("premium"), { isCustomPhone: true });
+        state.status = "ready";
+        changingLink = false;
+        linkStep = 1;
+        if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null; }
+        schedule();
+      }, 300);
+      return;
+    }
+    apiFetch("/api/loyalty/link/confirm", {
+      method: "POST",
+      headers: authHeaders(),
+      credentials: "omit",
+      body: JSON.stringify({ code: linkForm.code }),
+    })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .then(function (res) {
+        state.busy = false;
+        if (!res.ok) {
+          state.formError = mapServerError(res.j, "errInvalidCode");
+          schedule();
+          return;
+        }
+        state.data = normalizeServer(res.j);
+        state.status = "ready";
+        changingLink = false;
+        linkMode = false;
+        linkStep = 1;
+        linkForm.code = "";
+        if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null; }
+        schedule();
+      })
+      .catch(function () {
+        state.busy = false;
+        state.formError = t("errLink");
         schedule();
       });
   }, true);
