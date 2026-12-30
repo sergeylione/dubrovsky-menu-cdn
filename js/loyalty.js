@@ -162,11 +162,11 @@
   Object.assign(I18N.ru, {
     tabNew: "Новая карта",
     tabLink: "У меня уже есть карта",
-    linkHint: "Укажите номер телефона, на который оформлена ваша карта в рестобаре «Дубровский», — мы отправим одноразовый код подтверждения по SMS.",
-    sendCode: "Получить код по SMS",
-    sendingCode: "Отправляем SMS…",
-    codeSent: function (m) { return "Код отправлен на " + m; },
-    smsCodeLabel: "код из sms",
+    linkHint: "Укажите номер телефона, на который оформлена ваша карта в рестобаре «Дубровский», — мы отправим одноразовый код подтверждения на email, указанный в этой карте.",
+    sendCode: "Получить код на Email",
+    sendingCode: "Отправляем письмо…",
+    codeSent: function (m) { return "Код отправлен на почту " + m; },
+    smsCodeLabel: "код из письма",
     smsCodePlaceholder: "0000",
     confirmLink: "Подтвердить и привязать",
     confirmingLink: "Проверяем код…",
@@ -175,23 +175,25 @@
     changeNumber: "Изменить номер",
     changeLink: "Сменить привязанный номер",
     cancel: "Отмена",
-    errCode: "Введите 4 цифры кода из SMS.",
+    errCode: "Введите 4 цифры кода из письма.",
     errCardNotFound: "Карта с этим номером не найдена. Оформите новую карту.",
-    errInvalidCode: "Неверный код из SMS.",
+    errInvalidCode: "Неверный код из письма.",
     errOtpExpired: "Срок действия кода истёк. Запросите новый код.",
     errTooMany: "Превышено число попыток. Запросите новый код.",
     errCooldown: "Повторная отправка возможна через минуту.",
     errSmsUnavailable: "Не удалось отправить SMS. Попробуйте позже.",
+    errEmailUnavailable: "Не удалось отправить письмо с кодом. Попробуйте позже.",
+    errNoCardEmail: "У этой карты в системе лояльности не указан email — проверьте данные карты.",
     errLink: "Не удалось привязать карту. Попробуйте ещё раз.",
   });
   Object.assign(I18N.en, {
     tabNew: "New card",
     tabLink: "I already have a card",
-    linkHint: "Enter the phone number your Dubrovsky loyalty card is registered to — we will send a one-time confirmation code by SMS.",
-    sendCode: "Get SMS code",
-    sendingCode: "Sending SMS…",
-    codeSent: function (m) { return "Code sent to " + m; },
-    smsCodeLabel: "SMS code",
+    linkHint: "Enter the phone number your Dubrovsky loyalty card is registered to — we will send a one-time confirmation code to the email on that card.",
+    sendCode: "Send code via Email",
+    sendingCode: "Sending email…",
+    codeSent: function (m) { return "Code sent to email " + m; },
+    smsCodeLabel: "Email code",
     smsCodePlaceholder: "0000",
     confirmLink: "Confirm and link",
     confirmingLink: "Verifying code…",
@@ -200,23 +202,25 @@
     changeNumber: "Change number",
     changeLink: "Change linked phone number",
     cancel: "Cancel",
-    errCode: "Enter the 4-digit SMS code.",
+    errCode: "Enter the 4-digit code from the email.",
     errCardNotFound: "No card was found for this phone number. Register a new card instead.",
-    errInvalidCode: "Invalid SMS code.",
+    errInvalidCode: "Invalid code from the email.",
     errOtpExpired: "The code has expired. Request a new one.",
     errTooMany: "Too many attempts. Request a new code.",
     errCooldown: "Please wait a minute before requesting another code.",
     errSmsUnavailable: "Could not send SMS. Please try again later.",
+    errEmailUnavailable: "Could not send the email with the code. Please try again later.",
+    errNoCardEmail: "This card has no email in the loyalty system — please check the card details.",
     errLink: "Could not link the card. Please try again.",
   });
   Object.assign(I18N.ch, {
     tabNew: "新会员卡",
     tabLink: "我已有会员卡",
-    linkHint: "请输入您在 Dubrovsky 注册会员卡时使用的电话号码，我们将通过短信发送一次性验证码。",
-    sendCode: "获取短信验证码",
-    sendingCode: "正在发送短信…",
-    codeSent: function (m) { return "验证码已发送至 " + m; },
-    smsCodeLabel: "短信验证码",
+    linkHint: "请输入您在 Dubrovsky 注册会员卡时使用的电话号码，我们将向该会员卡登记的邮箱发送一次性验证码。",
+    sendCode: "通过邮件获取验证码",
+    sendingCode: "正在发送邮件…",
+    codeSent: function (m) { return "验证码已发送至邮箱 " + m; },
+    smsCodeLabel: "邮件验证码",
     smsCodePlaceholder: "0000",
     confirmLink: "确认并绑定",
     confirmingLink: "正在验证…",
@@ -225,13 +229,15 @@
     changeNumber: "更改号码",
     changeLink: "更换绑定的电话号码",
     cancel: "取消",
-    errCode: "请输入 4 位短信验证码。",
+    errCode: "请输入邮件中的 4 位验证码。",
     errCardNotFound: "未找到该手机号对应的会员卡，请注册新卡。",
-    errInvalidCode: "短信验证码不正确。",
+    errInvalidCode: "邮件验证码不正确。",
     errOtpExpired: "验证码已过期，请重新获取。",
     errTooMany: "尝试次数过多，请重新获取验证码。",
     errCooldown: "请等待一分钟后再重新发送。",
     errSmsUnavailable: "无法发送短信，请稍后重试。",
+    errEmailUnavailable: "无法发送验证码邮件，请稍后重试。",
+    errNoCardEmail: "该会员卡在会员系统中未登记邮箱，请核对会员卡信息。",
     errLink: "无法绑定会员卡，请重试。",
   });
 
@@ -301,7 +307,7 @@
   var linkMode = params.get("loyalty") === "link";
   var changingLink = false;
   var linkStep = 1; // 1 = enter phone, 2 = enter 4-digit SMS code
-  var linkForm = { phone: "+7 ", code: "", maskedPhone: "", cooldownUntil: 0 };
+  var linkForm = { phone: "+7 ", code: "", maskedPhone: "", maskedEmail: "", cooldownUntil: 0 };
   var cooldownTimer = null;
   var form = { lastName: "", firstName: "", phone: "", gender: "", birthday: "", privacy: false, ads: false, touchedPhone: false };
 
@@ -511,6 +517,8 @@
     if (code === "too_many_attempts") return t("errTooMany");
     if (code === "cooldown") return lang() === "ru" && j && j.message ? j.message : t("errCooldown");
     if (code === "sms_unavailable") return t("errSmsUnavailable");
+    if (code === "email_unavailable") return t("errEmailUnavailable");
+    if (code === "no_card_email") return t("errNoCardEmail");
     if (code === "invalid_phone") return t("errPhone");
     if (lang() === "ru" && j && j.message) return String(j.message);
     return t(fallbackKey || "errLink");
@@ -532,7 +540,7 @@
       var left = cooldownLeft();
       return head +
         '<form class="loy-form loy-link-form" data-loy-link-confirm novalidate>' +
-        '<p class="loy-invite__text loy-link-hint">' + esc(t("codeSent")(linkForm.maskedPhone || linkForm.phone)) + "</p>" +
+        '<p class="loy-invite__text loy-link-hint">' + esc(t("codeSent")(linkForm.maskedEmail || linkForm.maskedPhone || linkForm.phone)) + "</p>" +
         '<div class="acc-field loy-field-full"><label class="acc-label" for="loy-sms-code">' + esc(t("smsCodeLabel")) + '</label>' +
         '<input id="loy-sms-code" class="acc-input loy-otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="' + esc(t("smsCodePlaceholder")) + '" data-loy-link-field="code" value="' + esc(linkForm.code) + '"></div>' +
         (state.formError ? '<p class="acc-error loy-error">' + esc(state.formError) + "</p>" : "") +
@@ -803,6 +811,7 @@
         state.busy = false;
         var d = digits(linkForm.phone);
         linkForm.maskedPhone = "+7 (•••) •••-••-" + d.slice(-2);
+        linkForm.maskedEmail = "s***@***.com";
         linkForm.code = "";
         linkStep = 2;
         startCooldown(60);
@@ -826,6 +835,7 @@
         }
         var d = digits(linkForm.phone);
         linkForm.maskedPhone = (res.j && res.j.maskedPhone) || ("+7 (•••) •••-••-" + d.slice(-2));
+        linkForm.maskedEmail = (res.j && res.j.maskedEmail) || "";
         linkForm.code = "";
         linkStep = 2;
         startCooldown((res.j && res.j.cooldownSec) || 60);
@@ -833,7 +843,7 @@
       })
       .catch(function () {
         state.busy = false;
-        state.formError = t("errSmsUnavailable");
+        state.formError = t("errEmailUnavailable");
         schedule();
       });
   }
