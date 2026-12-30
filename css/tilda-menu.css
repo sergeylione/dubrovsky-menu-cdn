@@ -13542,3 +13542,142 @@ body:has(#app) #app .dub-section-bar a.dub-section-bar__link.is--current,
     text-shadow: 0 0 12px rgba(198, 164, 67, 0.45);
   }
 }
+
+/* === CA-62 Phone & tablet (< 1200px): continuous category scroll + fixed header (brand / sections / delivery bar / category chips) === */
+@media screen and (max-width: 1199px) {
+  .body--is-categories.is--desktop-scroll.is--compact-scroll {
+    display: block;
+    min-height: 100vh;
+    background-color: #131312;
+  }
+
+  .body--is-categories.is--desktop-scroll.is--compact-scroll > .dub-catalog-main {
+    display: block;
+    min-width: 0;
+    padding-top: var(--dub-fixed-header-height, 50px);
+    box-sizing: border-box;
+  }
+
+  #app .body--is-categories.is--desktop-scroll.is--compact-scroll > .dub-catalog-main > .dub-compact-head,
+  .dub-qr-menu .body--is-categories.is--desktop-scroll.is--compact-scroll > .dub-catalog-main > .dub-compact-head {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    left: 0 !important;
+    bottom: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    z-index: 45 !important;
+    background: #131312 !important;
+    transform: none !important;
+  }
+
+  /* Inside the fixed head every row stays in normal flow (no nested sticky offsets). */
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head > .dub-mobile-brand,
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head > .dub-section-bar,
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head > .dlv-mobile-bar,
+  #app .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head > .navbar.kitchen-navbar,
+  .dub-qr-menu .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head > .navbar.kitchen-navbar {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+  }
+
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head > .navbar.kitchen-navbar {
+    border-bottom: 1px solid rgba(241, 233, 218, 0.12);
+  }
+
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .categories__name {
+    transition: color 0.2s ease, text-shadow 0.2s ease, background-color 0.2s ease;
+  }
+
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-cat-section {
+    scroll-margin-top: calc(var(--dub-fixed-header-height, 50px) + 16px);
+  }
+
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-cat-divider {
+    height: 1px;
+    width: 100%;
+    background: linear-gradient(
+      90deg,
+      rgba(198, 164, 67, 0.3) 0%,
+      rgba(241, 233, 218, 0.12) 55%,
+      rgba(241, 233, 218, 0) 100%
+    );
+    margin: 2.4rem 0 1.6rem;
+  }
+
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-cat-section .list__info-container {
+    margin-bottom: 1rem;
+  }
+
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .categories-items {
+    padding-bottom: 4rem;
+  }
+}
+
+/* Tablet 768–1199px: fixed head starts to the right of the fixed sidebar. */
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  #app .body--is-categories.is--desktop-scroll.is--compact-scroll > .dub-catalog-main > .dub-compact-head,
+  .dub-qr-menu .body--is-categories.is--desktop-scroll.is--compact-scroll > .dub-catalog-main > .dub-compact-head {
+    left: 92px !important;
+  }
+}
+
+@media screen and (min-width: 1024px) and (max-width: 1199px) {
+  #app .body--is-categories.is--desktop-scroll.is--compact-scroll > .dub-catalog-main > .dub-compact-head,
+  .dub-qr-menu .body--is-categories.is--desktop-scroll.is--compact-scroll > .dub-catalog-main > .dub-compact-head {
+    left: 176px !important;
+  }
+}
+
+@media (hover: hover) and (max-width: 1199px) {
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .categories__name:hover {
+    color: #C6A443;
+    text-shadow: 0 0 14px rgba(198, 164, 67, 0.42);
+  }
+}
+
+/* CA-62: on 1024–1199px the fixed head already starts after the 176px sidebar, so the navbar
+   must not repeat the sidebar offset (it used to be fixed from the left edge of the screen). */
+@media screen and (min-width: 1024px) and (max-width: 1199px) {
+  #app .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head > .navbar.kitchen-navbar,
+  .dub-qr-menu .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head > .navbar.kitchen-navbar {
+    padding-left: 2.08333rem !important;
+    width: 100% !important;
+  }
+}
+
+/* CA-62: tablet 768–1023px — category chips scroll inside their own strip and never run under
+   the «В зале / Доставка / Корзина» controls. */
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head > .navbar.kitchen-navbar > ul.categories__name-list {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none;
+  }
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head > .navbar.kitchen-navbar > ul.categories__name-list::-webkit-scrollbar {
+    display: none;
+  }
+  .body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head .dlv-head {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+}
+
+/* CA-62: iPad / tablet 1024–1199px (e.g. 13" iPad portrait 1024×1366). The desktop canvas
+   min-width: 1440px made these screens scroll sideways and cut off the third column of cards.
+   Desktop (>= 1200px) keeps its 1440px canvas. */
+@media screen and (min-width: 1024px) and (max-width: 1199px) {
+  body:has(#app),
+  body:has(.dub-qr-menu) {
+    min-width: 0 !important;
+  }
+}

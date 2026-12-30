@@ -24,6 +24,43 @@
   } catch (e) {}
 })();
 
+/* CA-62: image fallback. If a menu picture from the jsDelivr CDN fails to load (temporary CDN
+   errors / blocked responses), reload the same file from the GitHub raw mirror of this repository. */
+(function dubImageFallback() {
+  const RAW = "https://raw.githubusercontent.com/sergeylione/dubrovsky-menu-cdn/";
+  const CDN_RE = /^https?:\/\/cdn\.jsdelivr\.net\/gh\/sergeylione\/dubrovsky-menu-cdn@([^/]+)\/(.+)$/i;
+  function fallbackFor(url) {
+    const m = CDN_RE.exec(String(url || ""));
+    if (!m) return "";
+    const path = m[2].split("?")[0];
+    if (!/^(assets|brand)\//.test(path)) return "";
+    return RAW + m[1] + "/" + path;
+  }
+  document.addEventListener(
+    "error",
+    (e) => {
+      const img = e.target;
+      if (!img || img.tagName !== "IMG" || img.dataset.dubFallback) return;
+      const next = fallbackFor(img.getAttribute("src") || img.src);
+      if (!next) return;
+      img.dataset.dubFallback = "1";
+      img.src = next;
+    },
+    true
+  );
+  // Pictures that failed before this script ran (cached errors) are retried once the DOM is ready.
+  const retryBroken = () => {
+    document.querySelectorAll("img").forEach((img) => {
+      if (img.dataset.dubFallback || !img.complete || img.naturalWidth) return;
+      const next = fallbackFor(img.getAttribute("src") || img.src);
+      if (!next) return;
+      img.dataset.dubFallback = "1";
+      img.src = next;
+    });
+  };
+  window.addEventListener("load", () => setTimeout(retryBroken, 1500));
+})();
+
 /* Tilda kit runtime: one page /menu, hash routes, kit or Tilda file URLs. */
 const BASE = "/menu";
 const DUB_TILDA = window.DUB_MENU_TILDA !== false;
@@ -1182,7 +1219,7 @@ function phoneOrderHtml() {
 }
 
 function sectionBarHtml(active) {
-  const links = (state.data.sections || [])
+  const links = visibleSections()
     .map((section) => {
       const current = section.id === active ? " is--current" : "";
       return `<a href="${section.href}" class="dub-section-bar__link${current}">${sectionTitle(section)}</a>`;
@@ -1230,22 +1267,28 @@ let desktopFixedHeaderObserver = null;
 let desktopFixedHeaderFrame = 0;
 
 function desktopHeaderHeight() {
+  if (!isDesktopScrollMenu()) {
+    const head = document.querySelector(".body--is-categories.is--desktop-scroll.is--compact-scroll .dub-compact-head");
+    if (head) return Math.ceil(Math.max(head.getBoundingClientRect().height, head.getBoundingClientRect().bottom));
+  }
   const nav = document.querySelector(".body--is-categories.is--desktop-scroll .navbar.kitchen-navbar");
   if (nav) return Math.ceil(Math.max(nav.getBoundingClientRect().height, nav.getBoundingClientRect().bottom));
   return 50;
 }
 
 function syncDesktopFixedHeader() {
-  if (!isDesktopScrollMenu()) return;
   const root = document.querySelector(".body--is-categories.is--desktop-scroll");
   if (!root) return;
-  const nav = root.querySelector(".navbar.kitchen-navbar");
+  const compact = !isDesktopScrollMenu();
+  const nav = compact ? root.querySelector(".dub-compact-head") : root.querySelector(".navbar.kitchen-navbar");
   const side = root.querySelector(":scope > .sidebar");
   if (!nav) return;
-  const sideWidth = side ? side.getBoundingClientRect().right : 176;
-  const left = (sideWidth > 0 ? sideWidth : 176) + "px";
-  if (root.style.getPropertyValue("--dub-fixed-sidebar-width") !== left) {
-    root.style.setProperty("--dub-fixed-sidebar-width", left);
+  if (!compact) {
+    const sideWidth = side ? side.getBoundingClientRect().right : 176;
+    const left = (sideWidth > 0 ? sideWidth : 176) + "px";
+    if (root.style.getPropertyValue("--dub-fixed-sidebar-width") !== left) {
+      root.style.setProperty("--dub-fixed-sidebar-width", left);
+    }
   }
   const height = Math.ceil(nav.getBoundingClientRect().height) + "px";
   if (root.style.getPropertyValue("--dub-fixed-header-height") !== height) {
@@ -1261,8 +1304,12 @@ function observeDesktopFixedHeader() {
     const root = document.querySelector(".body--is-categories.is--desktop-scroll");
     if (root) {
       const nav = root.querySelector(".navbar.kitchen-navbar");
+      const head = root.querySelector(".dub-compact-head");
+      const mob = root.querySelector(".dlv-mobile-bar");
       const side = root.querySelector(":scope > .sidebar");
       if (nav) desktopFixedHeaderObserver.observe(nav);
+      if (head) desktopFixedHeaderObserver.observe(head);
+      if (mob) desktopFixedHeaderObserver.observe(mob);
       if (side) desktopFixedHeaderObserver.observe(side);
     }
   }
@@ -1402,8 +1449,9 @@ function renderCatalog(sectionId) {
   document.body.style.overflow = "auto";
   paintBodyBackground("#131312");
 
-  // Desktop (>= 1200px): continuous vertical scroll feed + sticky category bar + scroll-spy
-  if (isDesktopScrollMenu()) {
+  // All widths: continuous vertical scroll feed + fixed category header + scroll-spy
+  {
+    const compactScroll = !isDesktopScrollMenu();
     const groups = visibleCategoryGroups(section);
     const visibleCats = groups.map((g) => g.cat);
     const totalDishes = groups.reduce((sum, g) => sum + g.dishes.length, 0);
@@ -1414,10 +1462,8 @@ function renderCatalog(sectionId) {
     const feedHtml = groups.length
       ? groups
           .map((g, idx) => {
-            const divider = idx > 0 ? '<div class="dub-cat-divider" aria-hidden="true"></div>' : "";
             const cardsHtml = g.dishes.map((d) => cardHtml(d, globalIdx++)).join("");
             return `
-              ${divider}
               <section class="dub-cat-section" data-cat="${escAttr(g.cat.id)}" id="dub-cat-${idx}">
                 <div class="list__info-container">
                   <div class="list__section-title-container"><h2 class="list__section-title">${catTitle(g.cat)}</h2></div>
@@ -1428,13 +1474,21 @@ function renderCatalog(sectionId) {
           .join("")
       : `<p class="dub-empty">${state.query.trim() ? ui("searchEmpty") : ui("emptySection")}</p>`;
 
+    const headHtml = compactScroll
+      ? `<div class="dub-compact-head">
+          ${mobileBrandHeaderHtml({ noLang: phoneMenu() })}
+          ${sectionBarHtml(section.id)}
+          ${navbar(section, true, state.category, visibleCats)}
+        </div>`
+      : navbar(section, true, state.category, visibleCats);
+
     $("#app").innerHTML = `
-      <div class="body--is-categories is--desktop-scroll">
+      <div class="body--is-categories is--desktop-scroll${compactScroll ? " is--compact-scroll" : ""}">
         ${sidebar(section.id)}
         <div class="dub-catalog-main">
-          ${navbar(section, true, state.category, visibleCats)}
+          ${headHtml}
           <div class="categories-items">
-            ${desktopSearchBarHtml(section, totalDishes)}
+            ${compactScroll ? "" : desktopSearchBarHtml(section, totalDishes)}
             ${feedHtml}
           </div>
         </div>
@@ -1615,7 +1669,7 @@ function bindDesktopCatalog(section) {
   bindChrome();
 
   // On desktop catalog, clicking sidebar "поиск" opens inline feed search
-  const sidebarSearch = $("#search-link");
+  const sidebarSearch = isDesktopScrollMenu() ? $("#search-link") : null;
   if (sidebarSearch) {
     const clone = sidebarSearch.cloneNode(true);
     sidebarSearch.replaceWith(clone);
