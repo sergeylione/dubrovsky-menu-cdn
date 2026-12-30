@@ -1482,9 +1482,6 @@
       (ui.profileSaved ? '<span class="acc-saved" style="align-self:center">' + esc(t("saved")) + "</span>" : "") +
       "</div>" +
       "</section>" +
-      '<section class="acc-sec">' +
-      '<button type="button" class="acc-btn acc-btn--danger" data-acc-logout>' + esc(t("logout")) + "</button>" +
-      "</section>" +
       renderGuestTerms()
     );
   }
