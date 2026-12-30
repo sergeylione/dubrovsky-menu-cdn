@@ -457,31 +457,48 @@
     requestAnimationFrame(function () { scheduled = false; mount(); });
   }
 
+  var lastHtml = "";
+  function writeDom(fn, html) {
+    mo.disconnect();
+    try {
+      fn();
+      lastHtml = html;
+    } finally {
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   function mount() {
     var panel = document.querySelector(".acc-panel");
-    if (!panel) return;
+    if (!panel) { lastHtml = ""; return; }
     var form0 = panel.querySelector(".acc-profile-form");
     var existing = panel.querySelector("[data-loy-root]");
-    if (!form0) { if (existing) existing.remove(); return; }
+    if (!form0) {
+      if (existing) writeDom(function () { existing.remove(); }, "");
+      lastHtml = "";
+      return;
+    }
+    if (!existing) lastHtml = "";
     var a = account();
     if (!a || !a.loggedIn) return;
     loadStatus(false);
     var html = sectionHtml();
+    if (existing && lastHtml === html) return;
     if (existing) {
-      if (existing.outerHTML !== html) {
-        var active = document.activeElement;
-        var keepId = active && existing.contains(active) ? active.id : "";
-        var selStart = keepId && active.setSelectionRange ? active.selectionStart : null;
+      var active = document.activeElement;
+      var keepId = active && existing.contains(active) ? active.id : "";
+      var selStart = keepId && active.setSelectionRange ? active.selectionStart : null;
+      writeDom(function () {
         existing.outerHTML = html;
         if (keepId) {
           var el = document.getElementById(keepId);
           if (el) { el.focus(); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch (e) {} }
         }
-      }
+      }, html);
       return;
     }
     var sec = form0.closest(".acc-sec");
-    if (sec) sec.insertAdjacentHTML("beforebegin", html);
+    if (sec) writeDom(function () { sec.insertAdjacentHTML("beforebegin", html); }, html);
   }
 
   /* ---------- Events ---------- */
@@ -515,6 +532,13 @@
     form[el.dataset.loy] = el.type === "checkbox" ? el.checked : el.value;
   });
 
+  document.addEventListener("change", function (e) {
+    var el = e.target;
+    if (!el || !el.dataset || el.type !== "checkbox") return;
+    var k = el.dataset.loy;
+    if (k === "privacy" || k === "ads") form[k] = !!el.checked;
+  }, true);
+
   document.addEventListener("focusin", function (e) {
     var el = e.target;
     if (el && el.dataset && el.dataset.loy === "phone" && (!el.value || el.value.indexOf("+7") !== 0)) el.value = "+7 ";
@@ -545,7 +569,7 @@
       e.preventDefault();
       loadStatus(true);
     }
-  });
+  }, true);
 
   document.addEventListener("submit", function (e) {
     var f = e.target.closest && e.target.closest("[data-loy-form]");
@@ -595,7 +619,7 @@
         state.formError = t("errServer");
         schedule();
       });
-  });
+  }, true);
 
   var mo = new MutationObserver(schedule);
   function start() {
